@@ -8,15 +8,12 @@ __pycache__/
 .cache/
 *.py[cod]
 
-# Data - check points
+# Data & outputs
 .ipynb_checkpoints/
 data/*
 !data/.gitkeep
 models/*
 !models/.gitkeep
-outputs/**
-!outputs/week01/
-!outputs/week01/.gitkeep
 
 outputs/**
 !outputs/**/
@@ -27,3 +24,21 @@ outputs/**
 !outputs/**/*.png
 !outputs/**/*.txt
 outputs/week01/archive/
+
+# Safety net: never commit weights, large datasets, training logs, or temp files
+*.pt
+*.pth
+*.ckpt
+*.bin
+*.safetensors
+*.onnx
+*.parquet
+*.arrow
+*.zip
+*.tar.gz
+runs/
+wandb/
+*.tmp
+*.log
+Thumbs.db
+.DS_Store

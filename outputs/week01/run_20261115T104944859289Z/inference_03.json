@@ -1,0 +1,28 @@
+{
+  "config": {
+    "model_id": "gpt2",
+    "revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+    "device": "cuda",
+    "prompt": "The purpose of a university is",
+    "max_new_tokens": 50,
+    "seed": 42
+  },
+  "requested_revision": "607a30d783dfa663caf39e06633721c8d4cfcd7e",
+  "model_revision": null,
+  "generated_text": "The purpose of a university is to provide a safe environment for students to learn and to develop their skills.\n\n\"We are committed to providing a safe environment for students to learn and to develop their skills.\n\n\"We are committed to providing a safe environment for students to",
+  "continuation": " to provide a safe environment for students to learn and to develop their skills.\n\n\"We are committed to providing a safe environment for students to learn and to develop their skills.\n\n\"We are committed to providing a safe environment for students to",
+  "new_token_count": 50,
+  "first_generated_token_id": 284,
+  "do_sample": false,
+  "device": "cuda:0",
+  "dtype": "torch.float32",
+  "python": "3.11.18 | packaged by Anaconda, Inc. | (main, Oct 26 2026, 18:13:29) [MSC v.1942 64 bit (AMD64)]",
+  "versions": {
+    "torch": "2.9.1+cu126",
+    "transformers": "5.23.0",
+    "datasets": "5.2.0",
+    "tokenizers": "0.23.3",
+    "safetensors": "0.8.0",
+    "huggingface-hub": "2.4.0"
+  }
+}

@@ -1,11 +1,15 @@
+# Environments
 .venv/
 __pycache__/
-*.py[cod]
-.ipynb_checkpoints/
+.vscode/
 .env
 .env.*
 !.env.example
 .cache/
+*.py[cod]
+
+# Data - check points
+.ipynb_checkpoints/
 data/*
 !data/.gitkeep
 models/*
@@ -13,4 +17,13 @@ models/*
 outputs/**
 !outputs/week01/
 !outputs/week01/.gitkeep
-.vscode/
+
+outputs/**
+!outputs/**/
+!outputs/**/.gitkeep
+!outputs/**/*.json
+!outputs/**/*.csv
+!outputs/**/*.md
+!outputs/**/*.png
+!outputs/**/*.txt
+outputs/week01/archive/

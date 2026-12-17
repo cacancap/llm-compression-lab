@@ -1,23 +1,5 @@
 # Lộ trình học tập Project I trong 8 tuần
 
-## Nguồn và cách sử dụng
-
-Kế hoạch gốc: **ProposalPlan_ProjectI_202416345.pdf**, Nguyễn Xuân Sơn,
-MSSV 202416345, học phần IT3150 Project I, giảng viên hướng dẫn ThS. Đỗ Tuấn Anh.
-PDF gồm 2 trang; mục 2 quy định nội dung từng tuần, mục 3 nêu kết quả dự kiến.
-File gốc trên máy: `D:/XStudying_At_Hust/FifthSemester/Courses/IT3150_ProjectI/ProposalPlan_ProjectI_202416345.pdf`.
-Đường dẫn này là nguồn tham chiếu cục bộ, không nằm trong repository và có thể không tồn tại trên máy khác.
-
-Các mục **Theo PDF** dưới đây tóm tắt yêu cầu gốc. Các mục **Đề xuất thực hành**
-là cách triển khai để học và kiểm chứng, không phải yêu cầu bổ sung của giảng viên.
-Tuần 2–8 mới là định hướng: model, dataset, cấu hình và thư viện phải được kiểm tra
-trước khi chốt. Không coi các kết quả dự kiến là kết quả đã đạt được.
-
-Bạn đã biết CNN, PyTorch cơ bản và backpropagation. Vì vậy, tập trung học cách xử lý
-chuỗi token, attention, mục tiêu dự đoán token tiếp theo và phương pháp nén mô hình.
-Đọc [hướng dẫn tuần 1](week01_plan.md) để bắt đầu; dùng [nhật ký](experiment_log.md)
-để ghi tiến độ. Chỉ đánh dấu hoàn thành khi có sản phẩm và giải thích được cách làm.
-
 ## Chuỗi thực nghiệm
 
 ```text

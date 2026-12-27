@@ -1,5 +1,22 @@
 """Reusable components for quantization and distillation experiments."""
 
+from .checkpoint import (
+    atomic_copy_file,
+    load_best_checkpoint,
+    load_latest_checkpoint,
+    push_hf_pretrained_to_hub,
+    save_atomic_checkpoint,
+)
+from .data import (
+    TOKEN_DTYPE,
+    DeterministicChunkBatcher,
+    MemmapTokenDataset,
+    backup_cache_to_drive,
+    create_calibration_indices,
+    prepare_dataset_cache,
+    sync_cache_from_drive,
+    write_token_bin,
+)
 from .model import (
     MiniQwen3Attention,
     MiniQwen3DecoderLayer,
@@ -13,8 +30,21 @@ from .model import (
     repeat_kv,
     rotate_half,
 )
+from .train import (
+    build_adamw_optimizer,
+    compute_layer_grad_norms,
+    evaluate_hf_teacher_perplexity,
+    evaluate_student_val,
+    generate_samples_from_hf_dir,
+    get_cosine_lr,
+    run_overfit_check,
+    run_training,
+)
 
 __all__ = [
+    "TOKEN_DTYPE",
+    "DeterministicChunkBatcher",
+    "MemmapTokenDataset",
     "MiniQwen3Attention",
     "MiniQwen3DecoderLayer",
     "MiniQwen3ForCausalLM",
@@ -24,6 +54,24 @@ __all__ = [
     "MiniRotaryEmbedding",
     "Qwen3StudentConfig",
     "apply_rotary_pos_emb",
+    "atomic_copy_file",
+    "backup_cache_to_drive",
+    "build_adamw_optimizer",
+    "compute_layer_grad_norms",
+    "create_calibration_indices",
+    "evaluate_hf_teacher_perplexity",
+    "evaluate_student_val",
+    "generate_samples_from_hf_dir",
+    "get_cosine_lr",
+    "load_best_checkpoint",
+    "load_latest_checkpoint",
+    "prepare_dataset_cache",
+    "push_hf_pretrained_to_hub",
     "repeat_kv",
     "rotate_half",
+    "run_overfit_check",
+    "run_training",
+    "save_atomic_checkpoint",
+    "sync_cache_from_drive",
+    "write_token_bin",
 ]

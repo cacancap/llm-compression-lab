@@ -1,0 +1,59 @@
+{
+  "timestamp_utc": "2026-12-27T05:12:20.292461+00:00",
+  "mode": "overfit",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "dtype": "bfloat16",
+  "batch_size": 2,
+  "seq_len": 128,
+  "steps": 150,
+  "lr": 0.001,
+  "seed": 42,
+  "parameter_counts": {
+    "total_unique_params": 79979648,
+    "embed_params": 58343424,
+    "transformer_body_params": 21636224
+  },
+  "initial_loss": 12.07568359375,
+  "final_loss": 0.0006825476884841919,
+  "loss_trace": [
+    {
+      "step": 0,
+      "loss": 12.07568359375
+    },
+    {
+      "step": 24,
+      "loss": 2.022735595703125
+    },
+    {
+      "step": 49,
+      "loss": 0.017785310745239258
+    },
+    {
+      "step": 74,
+      "loss": 0.003371298313140869
+    },
+    {
+      "step": 99,
+      "loss": 0.0017893612384796143
+    },
+    {
+      "step": 124,
+      "loss": 0.0011279881000518799
+    },
+    {
+      "step": 149,
+      "loss": 0.0006825476884841919
+    }
+  ],
+  "final_grad_norms": {
+    "total": 0.0009653400353270763,
+    "embed_tokens": 0.000821375431285907,
+    "layer_first": 1.9937346430260085e-05,
+    "layer_last": 7.076704809144768e-06,
+    "self_attn": 1.758948224692882e-05,
+    "mlp": 2.2522553724621543e-05
+  },
+  "elapsed_seconds": 9.36,
+  "peak_vram_mb": 1606.34
+}

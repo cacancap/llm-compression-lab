@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-27T05:12:20.292461+00:00",
+  "timestamp_utc": "2026-12-27T07:15:55.235808+00:00",
   "mode": "overfit",
   "device": "cuda",
   "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
@@ -54,6 +54,6 @@
     "self_attn": 1.758948224692882e-05,
     "mlp": 2.2522553724621543e-05
   },
-  "elapsed_seconds": 9.36,
+  "elapsed_seconds": 9.56,
   "peak_vram_mb": 1606.34
 }

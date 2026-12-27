@@ -19,9 +19,9 @@ Huấn luyện mô hình `Mini-Qwen3 (~80M)` trên tập dữ liệu `roneneldan
 - [x] Cài đặt vòng lặp train (`train.py`, `scripts/train_week03.py`): tách `raw_model` khi `--compile`, tắt `weight_decay` cho `embed_tokens` và `RMSNorm`, hỗ trợ `--wandb`, log `grad_norm` theo từng tầng.
 - [x] Tạo cấu hình `configs/week03.json`, notebook `notebooks/week03_colab_train.ipynb` và bộ unit test `tests/test_week03_pipeline.py`.
 - [x] Chạy pass toàn bộ unit test Tuần 2 & 3 (15/15 `OK`) và chạy `--mode overfit` trên RTX 4060 local (`loss`: `12.0757 -> 0.00068` trong 9.36s, peak VRAM `1.57 GB`, lưu tại `outputs/week03/overfit_check.json`).
-- [ ] Chạy `notebooks/week03_colab_train.ipynb` trên Google Colab Pro (A100/L4): tạo cache `uint32` lên Drive, đo mốc Teacher `Qwen/Qwen3-0.6B-Base`, huấn luyện ~300M tokens (`4,600` bước) và đẩy `student-base-v1` lên HF Hub Private.
-- [ ] Chạy riêng `scripts/check_colab_quant_compat.py` trên một phiên **Colab L4 độc lập** để chốt `outputs/week02/colab_quant_compat.json` (tránh xung đột thư viện với phiên train A100).
-- [ ] Hoàn thiện số liệu và nhận xét hạn chế trong `reports/week03_report.md`.
+- [x] Chạy `notebooks/week03_colab_train.ipynb` trên Google Colab Pro (NVIDIA L4): tạo cache `uint32` lên Drive (`453.27M` train tokens, `4.56M` val tokens), đo mốc Teacher `Qwen/Qwen3-0.6B-Base` (`val_ppl = 6.53`), huấn luyện `301.47M` tokens (`4,600` bước, `best_val_loss = 1.4887`, `best_val_ppl = 4.43`) và đẩy `cacancap/mini-qwen3-80m-student-base-v1@4d54f659cc157e45a4334ca87c5fabba8beb0b37` lên HF Hub Private.
+- [ ] Chạy riêng `scripts/check_colab_quant_compat.py` trên một phiên **Colab L4 độc lập** *(chuyển làm bước khởi đầu của Tuần 4)*.
+- [x] Hoàn thiện số liệu và nhận xét hạn chế trong `reports/week03_report.md`.
 
 ## Lệnh chạy nhanh
 

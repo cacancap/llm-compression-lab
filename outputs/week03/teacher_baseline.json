@@ -1,0 +1,12 @@
+{
+  "timestamp_utc": "2026-12-27T10:20:39.287143+00:00",
+  "teacher_model_id": "Qwen/Qwen3-0.6B-Base",
+  "requested_revision": null,
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "seq_len": 512,
+  "val_tokens_evaluated": 204800,
+  "val_loss": 1.8762488508224486,
+  "val_perplexity": 6.52896773779632,
+  "elapsed_seconds": 26.42
+}

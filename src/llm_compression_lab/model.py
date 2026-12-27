@@ -160,9 +160,9 @@ def repeat_kv(hidden_states: torch.Tensor, n_rep: int) -> torch.Tensor:
 
 
 class MiniQwen3Attention(nn.Module):
-    """Grouped-Query Attention with QK-Norm, RoPE, and explicit causal masking."""
+    """Grouped-Query Attention with QK-Norm, RoPE, and SDPA / explicit causal masking."""
 
-    def __init__(self, config: Qwen3StudentConfig) -> None:
+    def __init__(self, config: Qwen3StudentConfig, use_sdpa: bool = True) -> None:
         super().__init__()
         self.hidden_size = config.hidden_size
         self.num_heads = config.num_attention_heads
@@ -171,6 +171,7 @@ class MiniQwen3Attention(nn.Module):
         self.num_key_value_groups = self.num_heads // self.num_kv_heads
         self.scaling = self.head_dim**-0.5
         self.attention_dropout = config.attention_dropout
+        self.use_sdpa = use_sdpa
 
         self.q_proj = nn.Linear(self.hidden_size, self.num_heads * self.head_dim, bias=config.attention_bias)
         self.k_proj = nn.Linear(self.hidden_size, self.num_kv_heads * self.head_dim, bias=config.attention_bias)
@@ -202,18 +203,32 @@ class MiniQwen3Attention(nn.Module):
         k = repeat_kv(k, self.num_key_value_groups)
         v = repeat_kv(v, self.num_key_value_groups)
 
-        attn_scores = torch.matmul(q, k.transpose(-2, -1)) * self.scaling
-        causal_mask = torch.triu(
-            torch.full((seq_len, seq_len), float("-inf"), device=attn_scores.device, dtype=attn_scores.dtype),
-            diagonal=1,
-        )
-        attn_scores = attn_scores + causal_mask
+        if self.use_sdpa and not return_attn_weights:
+            dropout_p = self.attention_dropout if self.training else 0.0
+            attn_output = F.scaled_dot_product_attention(
+                q,
+                k,
+                v,
+                attn_mask=None,
+                dropout_p=dropout_p,
+                is_causal=True,
+                scale=self.scaling,
+            )
+            attn_weights = None
+        else:
+            attn_scores = torch.matmul(q, k.transpose(-2, -1)) * self.scaling
+            causal_mask = torch.triu(
+                torch.full((seq_len, seq_len), float("-inf"), device=attn_scores.device, dtype=attn_scores.dtype),
+                diagonal=1,
+            )
+            attn_scores = attn_scores + causal_mask
 
-        attn_weights = F.softmax(attn_scores, dim=-1, dtype=torch.float32).to(q.dtype)
-        if self.attention_dropout > 0.0 and self.training:
-            attn_weights = F.dropout(attn_weights, p=self.attention_dropout, training=True)
+            attn_weights = F.softmax(attn_scores, dim=-1, dtype=torch.float32).to(q.dtype)
+            if self.attention_dropout > 0.0 and self.training:
+                attn_weights = F.dropout(attn_weights, p=self.attention_dropout, training=True)
 
-        attn_output = torch.matmul(attn_weights, v)
+            attn_output = torch.matmul(attn_weights, v)
+
         attn_output = attn_output.transpose(1, 2).contiguous().reshape(bsz, seq_len, self.num_heads * self.head_dim)
         out = self.o_proj(attn_output)
         return out, (attn_weights if return_attn_weights else None)
@@ -354,3 +369,30 @@ class MiniQwen3ForCausalLM(nn.Module):
         if tokenizer is not None:
             tokenizer.save_pretrained(out_dir)
         return out_dir
+
+    @torch.inference_mode()
+    def collect_attention_weights(self, input_ids: torch.Tensor) -> list[torch.Tensor]:
+        """Run an eager forward pass and return per-layer attention matrices `[B, H_q, T, T]`."""
+        bsz, seq_len = input_ids.shape
+        if seq_len > self.config.max_position_embeddings:
+            raise ValueError(
+                f"Sequence length {seq_len} exceeds max_position_embeddings={self.config.max_position_embeddings}"
+            )
+        hidden_states = self.model.embed_tokens(input_ids)
+        position_ids = torch.arange(seq_len, device=input_ids.device).unsqueeze(0).expand(bsz, seq_len)
+        position_embeddings = self.model.rotary_emb(hidden_states, position_ids)
+
+        all_weights: list[torch.Tensor] = []
+        for layer in self.model.layers:
+            residual = hidden_states
+            attn_out, attn_w = layer.self_attn(
+                layer.input_layernorm(hidden_states),
+                position_embeddings,
+                return_attn_weights=True,
+            )
+            assert attn_w is not None
+            all_weights.append(attn_w.detach().cpu())
+            hidden_states = residual + attn_out
+            residual = hidden_states
+            hidden_states = residual + layer.mlp(layer.post_attention_layernorm(hidden_states))
+        return all_weights

@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "prompt_tokens": 13,
+    "generated_tokens": 80,
+    "completion": " loved to play outside. One day, she found a pretty flower and picked it up. She put the flower in her pocket and went to play in the park.\n\nAs she was playing, she saw a boy crying. She asked him what was wrong and he said that he lost his toy. Lily remembered her mom telling her that she should keep her toys safe and keep them safe.\n\nLily went",
+    "full_text": "Once upon a time, there was a little girl named Lily who loved to play outside. One day, she found a pretty flower and picked it up. She put the flower in her pocket and went to play in the park.\n\nAs she was playing, she saw a boy crying. She asked him what was wrong and he said that he lost his toy. Lily remembered her mom telling her that she should keep her toys safe and keep them safe.\n\nLily went"
+  },
+  {
+    "id": 2,
+    "prompt": "One sunny morning, Tom and his small brown dog went to the park and",
+    "prompt_tokens": 15,
+    "generated_tokens": 80,
+    "completion": " saw a big tree with a swing. Tom wanted to swing on the swing, but he was too small. He asked his dog, \"Can you help me swing?\" His dog barked and said, \"Yes, I can help you!\"\n\nTom and his dog went to the swing. Tom pushed the swing, and his dog sat on the seat. Tom's dog was happy to help. They",
+    "full_text": "One sunny morning, Tom and his small brown dog went to the park and saw a big tree with a swing. Tom wanted to swing on the swing, but he was too small. He asked his dog, \"Can you help me swing?\" His dog barked and said, \"Yes, I can help you!\"\n\nTom and his dog went to the swing. Tom pushed the swing, and his dog sat on the seat. Tom's dog was happy to help. They"
+  },
+  {
+    "id": 3,
+    "prompt": "Timmy wanted to build a tall tower with his red blocks, but",
+    "prompt_tokens": 14,
+    "generated_tokens": 80,
+    "completion": " he didn't have a ruler. He looked around his room and saw his toy box, but it was empty. He decided to go outside and ask his friends if they had a ruler.\n\nAs he walked through the park, he saw a group of kids playing with a big, red ball. Timmy asked if he could play too, but they said no because they were playing near the water.",
+    "full_text": "Timmy wanted to build a tall tower with his red blocks, but he didn't have a ruler. He looked around his room and saw his toy box, but it was empty. He decided to go outside and ask his friends if they had a ruler.\n\nAs he walked through the park, he saw a group of kids playing with a big, red ball. Timmy asked if he could play too, but they said no because they were playing near the water."
+  },
+  {
+    "id": 4,
+    "prompt": "In a quiet forest lived a friendly bear who loved to",
+    "prompt_tokens": 11,
+    "generated_tokens": 80,
+    "completion": " bake. He would always ask the other animals for help, but never let them know.\n\nOne day, the bear decided to bake a special treat. He went to the forest and gathered the ingredients he needed. Then, he took out a special mixer. It was shiny and colorful. \n\nThe bear was so excited. He wanted to mix the ingredients together. He carefully placed the mixer on the top",
+    "full_text": "In a quiet forest lived a friendly bear who loved to bake. He would always ask the other animals for help, but never let them know.\n\nOne day, the bear decided to bake a special treat. He went to the forest and gathered the ingredients he needed. Then, he took out a special mixer. It was shiny and colorful. \n\nThe bear was so excited. He wanted to mix the ingredients together. He carefully placed the mixer on the top"
+  },
+  {
+    "id": 5,
+    "prompt": "Mia found a shiny blue box under her bed. When she opened it,",
+    "prompt_tokens": 16,
+    "generated_tokens": 80,
+    "completion": " she found a tiny, beautiful jewel. Mia was so happy! She took the jewel and went to show her mom.\n\n\"Mom, look at my pretty jewel!\" Mia said. Her mom smiled and said, \"That's a very pretty jewel, Mia! Let's go show it to your friend, Sam.\"\n\nMia and Sam went to Sam's house to play. Sam saw Mia's pretty",
+    "full_text": "Mia found a shiny blue box under her bed. When she opened it, she found a tiny, beautiful jewel. Mia was so happy! She took the jewel and went to show her mom.\n\n\"Mom, look at my pretty jewel!\" Mia said. Her mom smiled and said, \"That's a very pretty jewel, Mia! Let's go show it to your friend, Sam.\"\n\nMia and Sam went to Sam's house to play. Sam saw Mia's pretty"
+  }
+]

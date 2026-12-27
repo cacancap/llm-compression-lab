@@ -1,0 +1,56 @@
+{
+  "model_config_path": "configs/week02.json",
+  "device": "cuda",
+  "paths": {
+    "data_dir": "data/tinystories_qwen3",
+    "work_dir": "models/week03_work",
+    "output_dir": "outputs/week03"
+  },
+  "dataset": {
+    "dataset_id": "roneneldan/TinyStories",
+    "license": "CDLA-Sharing-1.0",
+    "tokenizer_id": "Qwen/Qwen3-0.6B-Base",
+    "tokenizer_revision": null,
+    "train_split": "train",
+    "val_split": "validation",
+    "text_column": "text",
+    "calib_samples": 512
+  },
+  "training": {
+    "seq_len": 512,
+    "micro_batch_size": 8,
+    "grad_accum_steps": 16,
+    "max_steps": 4600,
+    "lr": 0.0006,
+    "min_lr": 0.00006,
+    "warmup_steps": 200,
+    "weight_decay": 0.1,
+    "grad_clip": 1.0,
+    "dtype": "bfloat16",
+    "log_interval": 50,
+    "eval_interval": 200,
+    "eval_batches": 50,
+    "save_interval": 500,
+    "seed": 42
+  },
+  "overfit": {
+    "batch_size": 2,
+    "seq_len": 128,
+    "steps": 150,
+    "lr": 0.001,
+    "dtype": "bfloat16"
+  },
+  "teacher_eval": {
+    "model_id": "Qwen/Qwen3-0.6B-Base",
+    "revision": null,
+    "batch_size": 8,
+    "max_batches": 50
+  },
+  "eval_prompts": [
+    "Once upon a time, there was a little girl named Lily who",
+    "One sunny morning, Tom and his small brown dog went to the park and",
+    "Timmy wanted to build a tall tower with his red blocks, but",
+    "In a quiet forest lived a friendly bear who loved to",
+    "Mia found a shiny blue box under her bed. When she opened it,"
+  ]
+}

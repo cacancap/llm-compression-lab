@@ -181,34 +181,54 @@ def check_gptqmodel(model_dir: Path, cuda_available: bool, run_smoke_quant: bool
 
 
 def check_llmcompressor(model_dir: Path, cuda_available: bool, run_smoke_quant: bool) -> dict:
-    """Check llmcompressor (AWQ/GPTQ successor) availability and optionally run AWQ smoke test."""
+    """Check llmcompressor (AWQ & GPTQ successor) availability and optionally run AWQ smoke test."""
     if not _is_installed("llmcompressor"):
         return {"status": "skipped", "reason": "llmcompressor is not installed"}
 
     result: dict = {"status": "ok", "smoke_quant_ran": False}
     try:
         from llmcompressor import oneshot
-        from llmcompressor.modifiers.awq import AWQModifier
+
+        awq_mod = None
+        for mod_path in ("llmcompressor.modifiers.awq", "llmcompressor.modifiers.transform.awq"):
+            try:
+                awq_mod = getattr(__import__(mod_path, fromlist=["AWQModifier"]), "AWQModifier")
+                break
+            except (ImportError, AttributeError):
+                continue
+
+        gptq_mod = None
+        for mod_path in ("llmcompressor.modifiers.quantization", "llmcompressor.modifiers.gptq"):
+            try:
+                gptq_mod = getattr(__import__(mod_path, fromlist=["GPTQModifier"]), "GPTQModifier")
+                break
+            except (ImportError, AttributeError):
+                continue
 
         result["oneshot_available"] = callable(oneshot)
-        result["awq_modifier_available"] = AWQModifier is not None
+        result["awq_modifier_available"] = awq_mod is not None
+        result["gptq_modifier_available"] = gptq_mod is not None
 
         if run_smoke_quant:
             if not cuda_available:
                 result["smoke_quant_status"] = "skipped (requires CUDA)"
                 return result
+            if awq_mod is None:
+                result["status"] = "error"
+                result["error"] = "AWQModifier not found in llmcompressor"
+                return result
             from datasets import Dataset
             import torch
             from transformers import AutoModelForCausalLM
 
-            model = AutoModelForCausalLM.from_pretrained(model_dir, dtype=torch.float16, device_map="auto")
+            model = AutoModelForCausalLM.from_pretrained(model_dir, dtype=torch.bfloat16, device_map="auto")
             calib_ds = Dataset.from_dict(
                 {
                     "input_ids": [torch.randint(0, 1024, (32,)).tolist() for _ in range(2)],
                     "attention_mask": [[1] * 32 for _ in range(2)],
                 }
             )
-            recipe = AWQModifier(ignore=["lm_head"], scheme="W4A16_ASYM", targets=["Linear"])
+            recipe = awq_mod(ignore=["lm_head"], scheme="W4A16_ASYM", targets=["Linear"])
             with tempfile.TemporaryDirectory() as out_dir:
                 oneshot(
                     model=model,

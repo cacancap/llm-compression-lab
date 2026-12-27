@@ -1,0 +1,70 @@
+{
+  "base_model": {
+    "repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
+    "revision": "4d54f659cc157e45a4334ca87c5fabba8beb0b37",
+    "dtype": "bfloat16"
+  },
+  "paths": {
+    "data_dir": "data/tinystories_qwen3",
+    "work_dir": "models/week04_quant",
+    "output_dir": "outputs/week04"
+  },
+  "calibration": {
+    "source_split": "train",
+    "num_samples": 256,
+    "seq_len": 512,
+    "seed": 42
+  },
+  "methods": {
+    "bnb-int8": {
+      "enabled": true,
+      "algorithm": "bitsandbytes LLM.int8()",
+      "bits": 8,
+      "needs_calibration": false
+    },
+    "bnb-nf4": {
+      "enabled": true,
+      "algorithm": "bitsandbytes NF4 (4-bit double quant)",
+      "bits": 4,
+      "quant_type": "nf4",
+      "double_quant": true,
+      "compute_dtype": "bfloat16",
+      "needs_calibration": false
+    },
+    "gptq-w4": {
+      "enabled": true,
+      "algorithm": "GPTQ W4A16 (group_size=128)",
+      "backend": "llmcompressor",
+      "bits": 4,
+      "group_size": 128,
+      "scheme": "W4A16",
+      "ignore": ["lm_head"],
+      "needs_calibration": true,
+      "hf_repo_suffix": "student-base-gptq-w4"
+    },
+    "awq-w4": {
+      "enabled": true,
+      "algorithm": "AWQ W4A16_ASYM (group_size=128)",
+      "backend": "llmcompressor",
+      "bits": 4,
+      "group_size": 128,
+      "scheme": "W4A16_ASYM",
+      "ignore": ["lm_head"],
+      "needs_calibration": true,
+      "hf_repo_suffix": "student-base-awq-w4"
+    }
+  },
+  "generation": {
+    "max_new_tokens": 80,
+    "temperature": 0.8,
+    "top_p": 0.9,
+    "seed": 42
+  },
+  "eval_prompts": [
+    "Once upon a time, there was a little girl named Lily who",
+    "One sunny morning, Tom and his small brown dog went to the park and",
+    "Timmy wanted to build a tall tower with his red blocks, but",
+    "In a quiet forest lived a friendly bear who loved to",
+    "Mia found a shiny blue box under her bed. When she opened it,"
+  ]
+}

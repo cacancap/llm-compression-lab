@@ -1,0 +1,17 @@
+{
+  "dataset_id": "roneneldan/TinyStories",
+  "train_split": "train",
+  "val_split": "validation",
+  "tokenizer_id": "Qwen/Qwen3-0.6B-Base",
+  "requested_tokenizer_revision": null,
+  "eos_token_id": 151643,
+  "vocab_size": 151669,
+  "token_dtype": "uint32",
+  "seq_len": 512,
+  "train_docs": 2119719,
+  "val_docs": 21990,
+  "train_tokens": 453271091,
+  "val_tokens": 4563985,
+  "calib_samples": 512,
+  "seed": 42
+}

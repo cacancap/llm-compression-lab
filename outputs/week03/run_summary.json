@@ -1,0 +1,29 @@
+{
+  "timestamp_utc": "2026-12-27T12:23:44.194067+00:00",
+  "mode": "train",
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "dtype": "bfloat16",
+  "compiled": true,
+  "resumed_from": null,
+  "best_checkpoint_source": "/content/work/week03/best.pt",
+  "max_steps": 4600,
+  "seqs_per_step": 128,
+  "tokens_per_step": 65536,
+  "tokens_seen": 301465600,
+  "best_val_loss": 1.488731062412262,
+  "best_val_perplexity": 4.431468692520057,
+  "parameter_counts": {
+    "total_unique_params": 79979648,
+    "embed_params": 58343424,
+    "transformer_body_params": 21636224
+  },
+  "best_hf_dir": "/content/work/week03/best_hf",
+  "hf_repo_id": null,
+  "hf_revision": null,
+  "loss_curve_saved": true,
+  "attention_heatmap_saved": true,
+  "num_generation_samples": 5,
+  "elapsed_seconds": 6845.2,
+  "peak_vram_mb": 8388.22
+}

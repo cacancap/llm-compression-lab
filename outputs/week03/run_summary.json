@@ -19,8 +19,8 @@
     "transformer_body_params": 21636224
   },
   "best_hf_dir": "/content/work/week03/best_hf",
-  "hf_repo_id": null,
-  "hf_revision": null,
+  "hf_repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
+  "hf_revision": "4d54f659cc157e45a4334ca87c5fabba8beb0b37",
   "loss_curve_saved": true,
   "attention_heatmap_saved": true,
   "num_generation_samples": 5,

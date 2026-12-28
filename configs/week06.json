@@ -35,6 +35,8 @@
     "log_interval": 25,
     "eval_interval": 150,
     "eval_batches": 50,
+    "eval_chunks": 400,
+    "chunk_tokens": 256,
     "save_interval": 300,
     "seed": 100
   },
@@ -52,6 +54,7 @@
     "chunk_tokens": 256,
     "log_interval": 50,
     "eval_batches": 50,
+    "eval_chunks": 400,
     "seed": 42,
     "candidates": [
       {
@@ -89,6 +92,7 @@
     "log_interval": 50,
     "eval_interval": 200,
     "eval_batches": 50,
+    "eval_chunks": 400,
     "save_interval": 500,
     "seed": 42,
     "baseline_history_csv": "outputs/week03/train_history.csv"

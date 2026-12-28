@@ -30,6 +30,7 @@ from .data import (
 from .distill import (
     assert_teacher_frozen,
     backup_output_files,
+    compute_chunked_ce_loss,
     compute_distillation_loss,
     filter_history_for_resume,
     forward_teacher_logits,
@@ -94,6 +95,7 @@ __all__ = [
     "backup_cache_to_drive",
     "backup_output_files",
     "build_adamw_optimizer",
+    "compute_chunked_ce_loss",
     "compute_distillation_loss",
     "compute_layer_grad_norms",
     "create_calibration_indices",

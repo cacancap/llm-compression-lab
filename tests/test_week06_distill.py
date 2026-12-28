@@ -18,6 +18,7 @@ from llm_compression_lab import (
     MiniQwen3ForCausalLM,
     Qwen3StudentConfig,
     assert_teacher_frozen,
+    compute_chunked_ce_loss,
     compute_distillation_loss,
     filter_history_for_resume,
     forward_teacher_logits,
@@ -43,6 +44,23 @@ def _tiny_cfg(vocab_size: int = 64, hidden_size: int = 32, seq_len: int = 16) ->
 
 
 class TestWeek06Distillation(unittest.TestCase):
+    def test_chunked_ce_loss_matches_standard_forward_and_backward(self) -> None:
+        torch.manual_seed(9)
+        base_logits = torch.randn(2, 13, 37)
+        targets = torch.randint(0, 37, (2, 13))
+
+        s_ref = base_logits.clone().requires_grad_(True)
+        loss_ref = F.cross_entropy(s_ref.reshape(-1, 37), targets.reshape(-1))
+        loss_ref.backward()
+
+        s_chk = base_logits.clone().requires_grad_(True)
+        loss_chk = compute_chunked_ce_loss(s_chk, targets, chunk_tokens=7, use_checkpoint=True)
+        loss_chk.backward()
+
+        self.assertAlmostEqual(loss_chk.item(), loss_ref.item(), places=5)
+        self.assertIsNotNone(s_chk.grad)
+        self.assertLess((s_chk.grad - s_ref.grad).abs().max().item(), 1e-5)
+
     def test_kd_loss_zero_when_logits_identical(self) -> None:
         torch.manual_seed(0)
         logits = torch.randn(2, 10, 32, requires_grad=True)

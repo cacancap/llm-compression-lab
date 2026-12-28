@@ -103,6 +103,41 @@ def forward_teacher_logits(teacher_model: nn.Module, input_ids: torch.Tensor) ->
     return outputs.logits if hasattr(outputs, "logits") else outputs[0]
 
 
+def _chunk_ce_sum(s_chunk: torch.Tensor, y_chunk: torch.Tensor) -> torch.Tensor:
+    return F.cross_entropy(s_chunk.float(), y_chunk, reduction="sum")
+
+
+def compute_chunked_ce_loss(
+    logits: torch.Tensor,
+    targets: torch.Tensor,
+    chunk_tokens: int = 256,
+    use_checkpoint: bool = True,
+) -> torch.Tensor:
+    """Memory-safe chunked FP32 cross-entropy with optional activation checkpointing for V=151,936."""
+    vocab_size = logits.size(-1)
+    s_flat = logits.reshape(-1, vocab_size)
+    y_flat = targets.reshape(-1)
+    total_tokens = int(y_flat.numel())
+    if total_tokens <= 0:
+        raise ValueError("targets must contain at least one token.")
+
+    step_size = total_tokens if (chunk_tokens is None or chunk_tokens <= 0) else int(chunk_tokens)
+    do_ckpt = bool(use_checkpoint and s_flat.requires_grad)
+
+    ce_sum_total: torch.Tensor | None = None
+    for start in range(0, total_tokens, step_size):
+        end = min(start + step_size, total_tokens)
+        s_chunk = s_flat[start:end]
+        y_chunk = y_flat[start:end]
+        if do_ckpt:
+            ce_c = grad_checkpoint(_chunk_ce_sum, s_chunk, y_chunk, use_reentrant=False)
+        else:
+            ce_c = _chunk_ce_sum(s_chunk, y_chunk)
+        ce_sum_total = ce_c if ce_sum_total is None else (ce_sum_total + ce_c)
+    assert ce_sum_total is not None
+    return ce_sum_total / float(total_tokens)
+
+
 def _chunk_kd_ce_sums(
     s_chunk: torch.Tensor,
     t_chunk: torch.Tensor,
@@ -270,6 +305,19 @@ def build_generic_adamw_optimizer(
 
 
 @torch.inference_mode()
+def _resolve_eval_batch_and_count(
+    cfg: dict[str, Any],
+    micro_batch_size: int,
+) -> tuple[int, int]:
+    """Keep total evaluated validation chunks consistent (400 chunks = 204,800 tokens) across GPUs."""
+    eval_bs = min(8, max(1, int(micro_batch_size)))
+    if "eval_chunks" in cfg and cfg["eval_chunks"] is not None:
+        eval_chunks = int(cfg["eval_chunks"])
+        max_batches = max(1, math.ceil(eval_chunks / eval_bs))
+        return eval_bs, max_batches
+    return eval_bs, int(cfg.get("eval_batches", 50))
+
+
 def evaluate_hf_causal_lm_val(
     model: nn.Module,
     val_dataset: MemmapTokenDataset,
@@ -277,12 +325,14 @@ def evaluate_hf_causal_lm_val(
     max_batches: int,
     device: torch.device,
     dtype_name: str,
+    max_chunks: int | None = None,
 ) -> dict[str, float]:
     """Evaluate average CE loss and perplexity for a Hugging Face CausalLM on `val.bin`."""
     was_training = model.training
     model.eval()
     num_chunks = len(val_dataset)
-    total_needed = min(num_chunks, batch_size * max_batches)
+    target_chunks = max_chunks if max_chunks is not None else (batch_size * max_batches)
+    total_needed = min(num_chunks, target_chunks)
     losses: list[float] = []
     tokens_evaluated = 0
 
@@ -293,7 +343,7 @@ def evaluate_hf_causal_lm_val(
         y = y.to(device, non_blocking=True)
         with get_autocast_context(device, dtype_name):
             logits = forward_teacher_logits(model, x)
-            loss = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1))
+            loss = compute_chunked_ce_loss(logits, y, chunk_tokens=256, use_checkpoint=False)
         losses.append(float(loss.item()))
         tokens_evaluated += int(y.numel())
 
@@ -508,7 +558,9 @@ def run_teacher_finetune(
     use_grad_ckpt = bool(teacher_cfg.get("gradient_checkpointing", True))
     log_interval = int(teacher_cfg.get("log_interval", 25))
     eval_interval = int(teacher_cfg.get("eval_interval", 150))
-    eval_batches = int(teacher_cfg.get("eval_batches", 50))
+    eval_bs, eval_batches = _resolve_eval_batch_and_count(teacher_cfg, micro_batch_size)
+    eval_chunks = int(teacher_cfg["eval_chunks"]) if teacher_cfg.get("eval_chunks") is not None else None
+    chunk_tokens = int(teacher_cfg.get("chunk_tokens", 256))
     save_interval = int(teacher_cfg.get("save_interval", 300))
 
     data_path = Path(data_dir)
@@ -527,8 +579,11 @@ def run_teacher_finetune(
         load_kwargs["revision"] = base_revision
     model = AutoModelForCausalLM.from_pretrained(base_model_id, **load_kwargs).to(device)
     model.config.use_cache = False
-    if use_grad_ckpt and hasattr(model, "gradient_checkpointing_enable"):
-        model.gradient_checkpointing_enable()
+    if use_grad_ckpt:
+        if hasattr(model, "activation_checkpointing_enable"):
+            model.activation_checkpointing_enable()
+        elif hasattr(model, "gradient_checkpointing_enable"):
+            model.gradient_checkpointing_enable()
 
     optimizer = build_generic_adamw_optimizer(model, lr=lr, weight_decay=weight_decay)
 
@@ -581,10 +636,11 @@ def run_teacher_finetune(
             init_val = evaluate_hf_causal_lm_val(
                 model,
                 val_ds,
-                batch_size=max(1, micro_batch_size),
+                batch_size=eval_bs,
                 max_batches=eval_batches,
                 device=device,
                 dtype_name=dtype_name,
+                max_chunks=eval_chunks,
             )
             best_val_loss = init_val["val_loss"]
             history.append(
@@ -624,7 +680,7 @@ def run_teacher_finetune(
                 y = y.to(device, non_blocking=True)
                 with get_autocast_context(device, dtype_name):
                     logits = forward_teacher_logits(model, x)
-                    loss = F.cross_entropy(logits.float().reshape(-1, logits.size(-1)), y.reshape(-1))
+                loss = compute_chunked_ce_loss(logits, y, chunk_tokens=chunk_tokens, use_checkpoint=True)
                 (loss / grad_accum_steps).backward()
                 accum_loss += float(loss.item()) / grad_accum_steps
 
@@ -645,10 +701,11 @@ def run_teacher_finetune(
                 val_metrics = evaluate_hf_causal_lm_val(
                     model,
                     val_ds,
-                    batch_size=max(1, micro_batch_size),
+                    batch_size=eval_bs,
                     max_batches=eval_batches,
                     device=device,
                     dtype_name=dtype_name,
+                    max_chunks=eval_chunks,
                 )
                 if val_metrics["val_loss"] < best_val_loss:
                     best_val_loss = val_metrics["val_loss"]
@@ -854,7 +911,7 @@ def run_distillation_pilot(
     dtype_name = str(pilot_cfg.get("dtype", "bfloat16"))
     chunk_tokens = int(pilot_cfg.get("chunk_tokens", 256))
     log_interval = int(pilot_cfg.get("log_interval", 50))
-    eval_batches = int(pilot_cfg.get("eval_batches", 50))
+    eval_bs, eval_batches = _resolve_eval_batch_and_count(pilot_cfg, micro_batch_size)
     seed = int(pilot_cfg.get("seed", 42))
     candidates = list(pilot_cfg["candidates"])
 
@@ -973,7 +1030,7 @@ def run_distillation_pilot(
                 val_metrics = evaluate_student_val(
                     student,
                     val_ds,
-                    batch_size=max(1, micro_batch_size),
+                    batch_size=eval_bs,
                     max_batches=eval_batches,
                     device=device,
                     dtype_name=dtype_name,
@@ -1094,7 +1151,7 @@ def run_distillation_training(
     dtype_name = str(distill_cfg.get("dtype", "bfloat16"))
     log_interval = int(distill_cfg.get("log_interval", 50))
     eval_interval = int(distill_cfg.get("eval_interval", 200))
-    eval_batches = int(distill_cfg.get("eval_batches", 50))
+    eval_bs, eval_batches = _resolve_eval_batch_and_count(distill_cfg, micro_batch_size)
     save_interval = int(distill_cfg.get("save_interval", 500))
 
     data_path = Path(data_dir)
@@ -1241,7 +1298,7 @@ def run_distillation_training(
                 val_metrics = evaluate_student_val(
                     raw_student,
                     val_ds,
-                    batch_size=max(1, micro_batch_size),
+                    batch_size=eval_bs,
                     max_batches=eval_batches,
                     device=device,
                     dtype_name=dtype_name,

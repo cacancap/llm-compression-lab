@@ -1,0 +1,52 @@
+{
+  "timestamp_utc": "2026-12-28T07:29:43.735349+00:00",
+  "mode": "sanity",
+  "device": "cuda",
+  "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "temperature": 2.0,
+  "alpha": 0.5,
+  "chunk_tokens": 16,
+  "steps": 6,
+  "teacher_unchanged_bit_for_bit": true,
+  "student_weights_updated": true,
+  "initial_total_loss": 2.7765793800354004,
+  "final_total_loss": 2.61792254447937,
+  "trace": [
+    {
+      "step": 1,
+      "total_loss": 2.7765793800354004,
+      "kl_loss": 0.01914042979478836,
+      "ce_loss": 5.534018516540527
+    },
+    {
+      "step": 2,
+      "total_loss": 2.7379355430603027,
+      "kl_loss": 0.01880764588713646,
+      "ce_loss": 5.457063674926758
+    },
+    {
+      "step": 3,
+      "total_loss": 2.7034223079681396,
+      "kl_loss": 0.018690897151827812,
+      "ce_loss": 5.388153553009033
+    },
+    {
+      "step": 4,
+      "total_loss": 2.6722381114959717,
+      "kl_loss": 0.018814658746123314,
+      "ce_loss": 5.325661659240723
+    },
+    {
+      "step": 5,
+      "total_loss": 2.6438961029052734,
+      "kl_loss": 0.01918148249387741,
+      "ce_loss": 5.268610954284668
+    },
+    {
+      "step": 6,
+      "total_loss": 2.61792254447937,
+      "kl_loss": 0.019756980240345,
+      "ce_loss": 5.21608829498291
+    }
+  ]
+}

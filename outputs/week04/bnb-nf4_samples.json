@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "prompt_tokens": 13,
+    "generated_tokens": 80,
+    "completion": " loved to play outside. One day, she found a pretty flower in her garden. She picked it up and smelled it. \"Yum!\" she said. \n\nAs she was playing with the flower, she heard a voice calling her. \"Hello, little girl!\" It was her friend, Timmy. \"What are you doing?\" asked Lily. \"I found this pretty flower,\" replied Tim",
+    "full_text": "Once upon a time, there was a little girl named Lily who loved to play outside. One day, she found a pretty flower in her garden. She picked it up and smelled it. \"Yum!\" she said. \n\nAs she was playing with the flower, she heard a voice calling her. \"Hello, little girl!\" It was her friend, Timmy. \"What are you doing?\" asked Lily. \"I found this pretty flower,\" replied Tim"
+  },
+  {
+    "id": 2,
+    "prompt": "One sunny morning, Tom and his small brown dog went to the park and",
+    "prompt_tokens": 15,
+    "generated_tokens": 80,
+    "completion": " played together. They were having lots of fun.\n\nWhile playing, Tom noticed a big, red ball near a tree. He wanted to play with the ball, so he ran to it. But he did not see the fence. He fell into the ball and got wet.\n\nTom was very sad and started to cry. His owner came and helped him out of the ball. Tom was okay, but",
+    "full_text": "One sunny morning, Tom and his small brown dog went to the park and played together. They were having lots of fun.\n\nWhile playing, Tom noticed a big, red ball near a tree. He wanted to play with the ball, so he ran to it. But he did not see the fence. He fell into the ball and got wet.\n\nTom was very sad and started to cry. His owner came and helped him out of the ball. Tom was okay, but"
+  },
+  {
+    "id": 3,
+    "prompt": "Timmy wanted to build a tall tower with his red blocks, but",
+    "prompt_tokens": 14,
+    "generated_tokens": 80,
+    "completion": " he didn't have a ruler. He looked around his room and saw his toy box, but it was empty. He decided to go outside and ask his friends if they had a ruler to help him build his tower.\n\nTimmy went back to his house and found some tape on his toy box. He asked his mom for help and she showed him how to use the tape to make the tower strong",
+    "full_text": "Timmy wanted to build a tall tower with his red blocks, but he didn't have a ruler. He looked around his room and saw his toy box, but it was empty. He decided to go outside and ask his friends if they had a ruler to help him build his tower.\n\nTimmy went back to his house and found some tape on his toy box. He asked his mom for help and she showed him how to use the tape to make the tower strong"
+  },
+  {
+    "id": 4,
+    "prompt": "In a quiet forest lived a friendly bear who loved to",
+    "prompt_tokens": 11,
+    "generated_tokens": 80,
+    "completion": " bake. He would always ask the birds to come and have a treat, and sometimes he would give them a yummy treat. The bear always had a smile on his face when he baked the treats.\n\nOne day, the bear was baking a special cake when he heard a noise. He looked around and saw a small bird. The bird said, \"Hello, bear! I am having a special cake",
+    "full_text": "In a quiet forest lived a friendly bear who loved to bake. He would always ask the birds to come and have a treat, and sometimes he would give them a yummy treat. The bear always had a smile on his face when he baked the treats.\n\nOne day, the bear was baking a special cake when he heard a noise. He looked around and saw a small bird. The bird said, \"Hello, bear! I am having a special cake"
+  },
+  {
+    "id": 5,
+    "prompt": "Mia found a shiny blue box under her bed. When she opened it,",
+    "prompt_tokens": 16,
+    "generated_tokens": 75,
+    "completion": " she found a beautiful doll. The doll had a pretty dress and long hair. Mia felt happy and not worried anymore.\n\nMia played with the doll every day. She would tell her dolls stories and play games. Mia was not worried anymore. She was happy and had lots of fun. The doll and Mia were best friends, and they had lots of fun together.",
+    "full_text": "Mia found a shiny blue box under her bed. When she opened it, she found a beautiful doll. The doll had a pretty dress and long hair. Mia felt happy and not worried anymore.\n\nMia played with the doll every day. She would tell her dolls stories and play games. Mia was not worried anymore. She was happy and had lots of fun. The doll and Mia were best friends, and they had lots of fun together."
+  }
+]

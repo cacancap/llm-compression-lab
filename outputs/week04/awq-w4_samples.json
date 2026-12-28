@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "prompt_tokens": 13,
+    "generated_tokens": 80,
+    "completion": " loved to play outside. One day, she found a pretty leaf on the ground. She picked it up and said, \"This leaf is mine. I own it.\" \n\nHer mom heard her and said, \"Lily, that leaf is very pretty. But it's not yours to keep. It's my home.\" \n\nLily replied, \"But I found it. It's mine!\"",
+    "full_text": "Once upon a time, there was a little girl named Lily who loved to play outside. One day, she found a pretty leaf on the ground. She picked it up and said, \"This leaf is mine. I own it.\" \n\nHer mom heard her and said, \"Lily, that leaf is very pretty. But it's not yours to keep. It's my home.\" \n\nLily replied, \"But I found it. It's mine!\""
+  },
+  {
+    "id": 2,
+    "prompt": "One sunny morning, Tom and his small brown dog went to the park and",
+    "prompt_tokens": 15,
+    "generated_tokens": 80,
+    "completion": " they played together. They ran, jumped, and laughed all day long. They were so happy to have a new friend and the sun was so bright and warm.\n\nAfter a while, Tom and his dog saw a big tree. They went under the tree and saw a little bird. The bird was so small, but it looked so soft and cute. Tom and his furry dog played near the tree",
+    "full_text": "One sunny morning, Tom and his small brown dog went to the park and they played together. They ran, jumped, and laughed all day long. They were so happy to have a new friend and the sun was so bright and warm.\n\nAfter a while, Tom and his dog saw a big tree. They went under the tree and saw a little bird. The bird was so small, but it looked so soft and cute. Tom and his furry dog played near the tree"
+  },
+  {
+    "id": 3,
+    "prompt": "Timmy wanted to build a tall tower with his red blocks, but",
+    "prompt_tokens": 14,
+    "generated_tokens": 68,
+    "completion": " he didn't have a ruler. He looked around his room and found a ruler. It was perfect for building the tower. Timmy tried it and it was so tall that he could fit his tower with his blue blocks. Timmy was very happy with his tower and he couldn't wait to show it to his mom and dad.",
+    "full_text": "Timmy wanted to build a tall tower with his red blocks, but he didn't have a ruler. He looked around his room and found a ruler. It was perfect for building the tower. Timmy tried it and it was so tall that he could fit his tower with his blue blocks. Timmy was very happy with his tower and he couldn't wait to show it to his mom and dad."
+  },
+  {
+    "id": 4,
+    "prompt": "In a quiet forest lived a friendly bear who loved to",
+    "prompt_tokens": 11,
+    "generated_tokens": 80,
+    "completion": " read books. Every day he would go to the library and read his books. One day he was reading a story when he heard a loud noise. He looked around and saw a big truck coming towards him. The bear was scared and ran away. But the truck was not coming. The bear ran as fast as he could and he tripped on a rock. The bear got up and kept reading",
+    "full_text": "In a quiet forest lived a friendly bear who loved to read books. Every day he would go to the library and read his books. One day he was reading a story when he heard a loud noise. He looked around and saw a big truck coming towards him. The bear was scared and ran away. But the truck was not coming. The bear ran as fast as he could and he tripped on a rock. The bear got up and kept reading"
+  },
+  {
+    "id": 5,
+    "prompt": "Mia found a shiny blue box under her bed. When she opened it,",
+    "prompt_tokens": 16,
+    "generated_tokens": 80,
+    "completion": " she found a tiny, beautiful jewel. Mia was so happy! She took the jewel and went home to show her mom. Her mom said, \"That's a very special jewel, Mia! You must value it a lot, and remember that it's important to take care of our belongings.\"\n\nFrom that day on, Mia always put her jewel in a special box. She learned that love is the",
+    "full_text": "Mia found a shiny blue box under her bed. When she opened it, she found a tiny, beautiful jewel. Mia was so happy! She took the jewel and went home to show her mom. Her mom said, \"That's a very special jewel, Mia! You must value it a lot, and remember that it's important to take care of our belongings.\"\n\nFrom that day on, Mia always put her jewel in a special box. She learned that love is the"
+  }
+]

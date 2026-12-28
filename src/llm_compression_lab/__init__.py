@@ -30,6 +30,15 @@ from .model import (
     repeat_kv,
     rotate_half,
 )
+from .quantize import (
+    get_quant_package_versions,
+    import_llmcompressor_modifiers,
+    load_calibration_samples,
+    quantize_bnb,
+    quantize_with_llmcompressor,
+    run_sanity_check_and_generate,
+    summarize_model_footprint,
+)
 from .train import (
     build_adamw_optimizer,
     compute_layer_grad_norms,
@@ -63,15 +72,22 @@ __all__ = [
     "evaluate_student_val",
     "generate_samples_from_hf_dir",
     "get_cosine_lr",
+    "get_quant_package_versions",
+    "import_llmcompressor_modifiers",
     "load_best_checkpoint",
+    "load_calibration_samples",
     "load_latest_checkpoint",
     "prepare_dataset_cache",
     "push_hf_pretrained_to_hub",
+    "quantize_bnb",
+    "quantize_with_llmcompressor",
     "repeat_kv",
     "rotate_half",
     "run_overfit_check",
+    "run_sanity_check_and_generate",
     "run_training",
     "save_atomic_checkpoint",
+    "summarize_model_footprint",
     "sync_cache_from_drive",
     "write_token_bin",
 ]

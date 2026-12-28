@@ -1,0 +1,61 @@
+{
+  "timestamp_utc": "2026-12-28T02:37:54.152663+00:00",
+  "hardware": {
+    "python": "3.13.18",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "cuda_available": true,
+    "cuda_version": "13.0",
+    "gpu_name": "NVIDIA L4",
+    "gpu_vram_gb": 22.03
+  },
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "safetensors": "0.8.0",
+    "accelerate": "1.16.0",
+    "bitsandbytes": "0.51.0",
+    "gptqmodel": "NOT INSTALLED",
+    "llmcompressor": "0.16.0",
+    "datasets": "5.0.1"
+  },
+  "checks": {
+    "hf_qwen3_roundtrip": {
+      "status": "ok",
+      "saved_files": [
+        "config.json",
+        "generation_config.json",
+        "model.safetensors"
+      ],
+      "reload_max_abs_diff": 0.0
+    },
+    "bitsandbytes_nf4": {
+      "status": "ok",
+      "logits_shape": [
+        1,
+        16,
+        1024
+      ],
+      "logits_finite": true
+    },
+    "gptqmodel": {
+      "status": "skipped",
+      "reason": "gptqmodel is not installed"
+    },
+    "llmcompressor_awq": {
+      "status": "ok",
+      "smoke_quant_ran": true,
+      "oneshot_available": true,
+      "awq_modifier_available": true,
+      "gptq_modifier_available": true,
+      "saved_quant_files": [
+        "config.json",
+        "generation_config.json",
+        "model.safetensors",
+        "recipe.yaml",
+        "tokenizer.json",
+        "tokenizer_config.json"
+      ],
+      "smoke_quant_status": "ok"
+    }
+  }
+}

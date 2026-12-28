@@ -1,0 +1,64 @@
+{
+  "methods": [
+    {
+      "method": "bnb-int8",
+      "algorithm": "bitsandbytes LLM.int8()",
+      "backend": "bitsandbytes",
+      "bits": 8,
+      "calib_samples": 0,
+      "safetensors_mb": null,
+      "in_memory_param_mb": 243.22,
+      "peak_vram_mb": 272.26,
+      "quantized_modules_detected": 70,
+      "logits_finite": true,
+      "elapsed_seconds": 16.28,
+      "hf_quant_repo_id": null,
+      "hf_quant_revision": null
+    },
+    {
+      "method": "bnb-nf4",
+      "algorithm": "bitsandbytes NF4 (4-bit double quant)",
+      "backend": "bitsandbytes",
+      "bits": 4,
+      "calib_samples": 0,
+      "safetensors_mb": null,
+      "in_memory_param_mb": 232.91,
+      "peak_vram_mb": 262.86,
+      "quantized_modules_detected": 70,
+      "logits_finite": true,
+      "elapsed_seconds": 5.35,
+      "hf_quant_repo_id": null,
+      "hf_quant_revision": null
+    },
+    {
+      "method": "gptq-w4",
+      "algorithm": "GPTQ W4A16 (group_size=128)",
+      "backend": "llmcompressor",
+      "bits": 4,
+      "calib_samples": 256,
+      "safetensors_mb": 121.96,
+      "in_memory_param_mb": 121.93,
+      "peak_vram_mb": 297.58,
+      "quantized_modules_detected": 70,
+      "logits_finite": true,
+      "elapsed_seconds": 28.49,
+      "hf_quant_repo_id": "cacancap/mini-qwen3-80m-student-base-gptq-w4",
+      "hf_quant_revision": "02ff9dc1bf03b7bdfb71d201c40c37a9d6d5aaeb"
+    },
+    {
+      "method": "awq-w4",
+      "algorithm": "AWQ W4A16_ASYM (group_size=128)",
+      "backend": "llmcompressor",
+      "bits": 4,
+      "calib_samples": 256,
+      "safetensors_mb": 122.05,
+      "in_memory_param_mb": 122.02,
+      "peak_vram_mb": 297.85,
+      "quantized_modules_detected": 70,
+      "logits_finite": true,
+      "elapsed_seconds": 124.42,
+      "hf_quant_repo_id": "cacancap/mini-qwen3-80m-student-base-awq-w4",
+      "hf_quant_revision": "c082093a14bff8479394a235da1fc2099ffc0f82"
+    }
+  ]
+}

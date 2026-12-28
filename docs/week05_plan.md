@@ -18,8 +18,8 @@ Pipeline `src/llm_compression_lab/benchmark.py` + `scripts/benchmark_models.py` 
 - [x] Cài đặt `src/llm_compression_lab/benchmark.py` (nạp thống nhất `dtype=bfloat16`, đo PPL trên `204,800` val tokens, bấm giờ có warm-up + `torch.cuda.synchronize()` lặp 5 lần, vẽ 3 biểu đồ trade-off).
 - [x] Tạo CLI `scripts/benchmark_models.py` và notebook `notebooks/week05_colab_benchmark.ipynb`.
 - [x] Viết unit test local `tests/test_week05_benchmark.py` và chạy pass toàn bộ `tests/`.
-- [x] Chạy `notebooks/week05_colab_benchmark.ipynb` trên Google Colab Pro (NVIDIA L4) và push `outputs/week05/` về GitHub (`base-bf16` PPL `4.4318`, `bnb-int8` `4.4337`, `gptq-w4` `4.4832`, `bnb-nf4` `4.4941`, `awq-w4` `4.5024`).
-- [x] Hoàn thiện số liệu, tinh chỉnh hiển thị nhãn biểu đồ và phân tích trade-off vào `reports/week05_report.md`.
+- [x] Chạy `notebooks/week05_colab_benchmark.ipynb` trên Google Colab Pro (NVIDIA L4) và push `outputs/week05/` về GitHub (đủ 5 biến thể `Mini-Qwen3 80M` + cặp đối chứng quy mô `Qwen3-0.6B` BF16 vs NF4, có `loaded_vram_mb`, `avg_vram_gen_mb` và 4 biểu đồ PNG).
+- [x] Hoàn thiện số liệu, phân rã `Embedding` vs `Linear`, hiệu ứng quy mô và phân tích trade-off vào `reports/week05_report.md`.
 
 ## Lệnh kiểm tra nhanh trên máy local
 ```powershell

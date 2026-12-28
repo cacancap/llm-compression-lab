@@ -16,7 +16,7 @@
 Do đó Tuần 6 chia làm 3 giai đoạn tách biệt (có thể chạy độc lập trên các phiên Colab khác nhau):
 
 1. **Phase 6A — Domain-adapt Teacher (`--mode finetune-teacher`)**:
-   - Tinh chỉnh nhẹ `Qwen/Qwen3-0.6B-Base` trên `train.bin` (`600` bước × `32,768` tok/bước = `19.66M` tokens, `seed = 100` tách biệt với Student, `fp32` master weights + `autocast(bfloat16)` + `gradient_checkpointing`).
+   - Tinh chỉnh nhẹ `Qwen/Qwen3-0.6B-Base` trên `train.bin` (`450` bước × `32,768` tok/bước = `14.75M` tokens, `seed = 100` tách biệt với Student, `fp32` master weights + `autocast(bfloat16)` + `activation_checkpointing` + chunked CE `chunk_tokens = 256`, `save_interval = 150`).
    - Đóng băng và đẩy lên HF Hub Private (`<user>/qwen3-0.6b-teacher-tinystories-v1`) kèm `revision` vào `outputs/week06/teacher_finetune_summary.json`.
 2. **Phase 6B — Pilot Tuning (`--mode pilot`)**:
    - Thử 3 cặp `(T=1.5, α=0.5)`, `(T=2.0, α=0.5)`, `(T=2.0, α=0.7)` trong `200` bước/cấu hình (`pilot_warmup_steps = 30`, tắt `--compile`, hỗ trợ `--wandb`).

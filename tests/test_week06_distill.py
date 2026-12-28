@@ -15,6 +15,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from llm_compression_lab import (
+    MemmapTokenDataset,
     MiniQwen3ForCausalLM,
     Qwen3StudentConfig,
     assert_teacher_frozen,
@@ -27,6 +28,7 @@ from llm_compression_lab import (
     run_distillation_training,
     write_token_bin,
 )
+from llm_compression_lab.distill import evaluate_hf_causal_lm_val
 
 
 def _tiny_cfg(vocab_size: int = 64, hidden_size: int = 32, seq_len: int = 16) -> Qwen3StudentConfig:
@@ -183,6 +185,40 @@ class TestWeek06Distillation(unittest.TestCase):
             logits = forward_teacher_logits(dummy, x)
         self.assertEqual(tuple(logits.shape), (2, 5, 8))
         self.assertEqual(dummy.seen_use_cache, [False])
+
+    def test_evaluate_hf_causal_lm_val_runs_without_grad(self) -> None:
+        class GradCheckingHFModel(nn.Module):
+            def __init__(self) -> None:
+                super().__init__()
+                self.grad_states: list[bool] = []
+                self.training_states: list[bool] = []
+                self.emb = nn.Embedding(32, 32)
+
+            def forward(self, input_ids: torch.Tensor, use_cache: bool | None = None):
+                self.grad_states.append(torch.is_grad_enabled())
+                self.training_states.append(self.training)
+                return SimpleNamespace(logits=self.emb(input_ids))
+
+        model = GradCheckingHFModel().train()
+        with tempfile.TemporaryDirectory() as tmp:
+            val_bin = Path(tmp) / "val.bin"
+            rng = np.random.default_rng(7)
+            write_token_bin([rng.integers(0, 32, size=256, dtype=np.uint32)], val_bin)
+            with MemmapTokenDataset(val_bin, seq_len=16) as val_ds:
+                metrics = evaluate_hf_causal_lm_val(
+                    model,
+                    val_ds,
+                    batch_size=4,
+                    max_batches=2,
+                    device=torch.device("cpu"),
+                    dtype_name="float32",
+                    max_chunks=10,
+                )
+        self.assertTrue(len(model.grad_states) > 0)
+        self.assertTrue(all(g is False for g in model.grad_states))
+        self.assertTrue(all(t is False for t in model.training_states))
+        self.assertTrue(model.training)
+        self.assertEqual(metrics["val_tokens_evaluated"], 10 * 16)
 
     def test_filter_history_for_resume_removes_future_and_duplicate_steps(self) -> None:
         raw = [

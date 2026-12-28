@@ -304,7 +304,6 @@ def build_generic_adamw_optimizer(
     return torch.optim.AdamW(param_groups, **kwargs)
 
 
-@torch.inference_mode()
 def _resolve_eval_batch_and_count(
     cfg: dict[str, Any],
     micro_batch_size: int,
@@ -318,6 +317,7 @@ def _resolve_eval_batch_and_count(
     return eval_bs, int(cfg.get("eval_batches", 50))
 
 
+@torch.inference_mode()
 def evaluate_hf_causal_lm_val(
     model: nn.Module,
     val_dataset: MemmapTokenDataset,
@@ -600,7 +600,7 @@ def run_teacher_finetune(
     resumed_from: str | None = None
 
     if resume:
-        ckpt, ckpt_path = load_latest_checkpoint(local_last, backup_last, map_location=device)
+        ckpt, ckpt_path = load_latest_checkpoint(local_last, backup_last, map_location="cpu")
         if ckpt is not None:
             model.load_state_dict(ckpt["model_state_dict"], strict=True)
             optimizer.load_state_dict(ckpt["optimizer_state_dict"])
@@ -609,6 +609,10 @@ def run_teacher_finetune(
             tokens_seen = int(ckpt.get("tokens_seen", start_step * tokens_per_step))
             history = filter_history_for_resume(list(ckpt.get("history", [])), resume_step=start_step)
             resumed_from = str(ckpt_path)
+            del ckpt
+            gc.collect()
+            if device.type == "cuda":
+                torch.cuda.empty_cache()
             write_history_csv(history, out_path / "teacher_finetune_history.csv", backup_csv)
             print(
                 f"[teacher-resume] Loaded {ckpt_path} -> continuing at step {start_step}/{max_steps} "
@@ -683,12 +687,14 @@ def run_teacher_finetune(
                 loss = compute_chunked_ce_loss(logits, y, chunk_tokens=chunk_tokens, use_checkpoint=True)
                 (loss / grad_accum_steps).backward()
                 accum_loss += float(loss.item()) / grad_accum_steps
+                del logits, loss, x, y
 
             if not math.isfinite(accum_loss):
                 raise RuntimeError(f"Non-finite teacher loss at step {step}: {accum_loss}")
 
             grad_norm_total = float(torch.nn.utils.clip_grad_norm_(model.parameters(), grad_clip).item())
             optimizer.step()
+            optimizer.zero_grad(set_to_none=True)
             tokens_seen += tokens_per_step
             step_dt = max(1e-6, time.perf_counter() - step_t0)
             tok_per_sec = tokens_per_step / step_dt
@@ -768,6 +774,7 @@ def run_teacher_finetune(
                     "history": history,
                 }
                 save_atomic_checkpoint(ckpt_state, local_last, backup_last)
+                del ckpt_state
                 write_history_csv(history, out_path / "teacher_finetune_history.csv", backup_csv)
     finally:
         train_ds.close()
@@ -778,16 +785,23 @@ def run_teacher_finetune(
     write_history_csv(history, out_path / "teacher_finetune_history.csv", backup_csv)
     curve_saved = plot_teacher_finetune_curve(history, out_path / "teacher_finetune_curve.png")
 
-    # Restore best weights and export compact BF16 safetensors
+    # Free optimizer VRAM before restoring best weights and exporting compact BF16 safetensors
+    del optimizer
+    gc.collect()
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
+
     best_payload, best_source = load_best_checkpoint(local_best, backup_best, map_location="cpu")
+    model.to("cpu")
     if best_payload is not None:
-        model.to("cpu")
         model.load_state_dict(best_payload["model_state_dict"], strict=True)
         best_val_loss = float(best_payload["best_val_loss"])
-    else:
-        model.to("cpu")
+        del best_payload
+        gc.collect()
 
-    if hasattr(model, "gradient_checkpointing_disable"):
+    if hasattr(model, "activation_checkpointing_disable"):
+        model.activation_checkpointing_disable()
+    elif hasattr(model, "gradient_checkpointing_disable"):
         model.gradient_checkpointing_disable()
     model.config.use_cache = True
     model.to(dtype=torch.bfloat16)
@@ -1002,12 +1016,14 @@ def run_distillation_pilot(
                         accum_total += parts["total_loss"] / grad_accum_steps
                         accum_kl += parts["kl_loss"] / grad_accum_steps
                         accum_ce += parts["ce_loss"] / grad_accum_steps
+                        del s_logits, t_logits, loss, x, y
 
                     if not (math.isfinite(accum_total) and math.isfinite(accum_kl) and math.isfinite(accum_ce)):
                         raise RuntimeError(f"Non-finite pilot loss in {name} at step {step}")
 
                     torch.nn.utils.clip_grad_norm_(student.parameters(), grad_clip)
                     optimizer.step()
+                    optimizer.zero_grad(set_to_none=True)
                     last_total, last_kl, last_ce = accum_total, accum_kl, accum_ce
 
                     if step == 0 or (step + 1) % log_interval == 0 or step == max_steps - 1:
@@ -1190,7 +1206,7 @@ def run_distillation_training(
     resumed_from: str | None = None
 
     if resume:
-        ckpt, ckpt_path = load_latest_checkpoint(local_last, backup_last, map_location=device)
+        ckpt, ckpt_path = load_latest_checkpoint(local_last, backup_last, map_location="cpu")
         if ckpt is not None:
             raw_student.load_state_dict(ckpt["model_state_dict"], strict=True)
             optimizer.load_state_dict(ckpt["optimizer_state_dict"])
@@ -1199,6 +1215,10 @@ def run_distillation_training(
             tokens_seen = int(ckpt.get("tokens_seen", start_step * tokens_per_step))
             history = filter_history_for_resume(list(ckpt.get("history", [])), resume_step=start_step)
             resumed_from = str(ckpt_path)
+            del ckpt
+            gc.collect()
+            if device.type == "cuda":
+                torch.cuda.empty_cache()
             write_history_csv(history, out_path / "distill_history.csv", backup_csv)
             print(
                 f"[resume] Loaded {ckpt_path} -> continuing at step {start_step}/{max_steps} "
@@ -1274,6 +1294,7 @@ def run_distillation_training(
                 accum_total += parts["total_loss"] / grad_accum_steps
                 accum_kl += parts["kl_loss"] / grad_accum_steps
                 accum_ce += parts["ce_loss"] / grad_accum_steps
+                del s_logits, t_logits, loss, x, y
 
             if not (math.isfinite(accum_total) and math.isfinite(accum_kl) and math.isfinite(accum_ce)):
                 raise RuntimeError(
@@ -1288,6 +1309,7 @@ def run_distillation_training(
                 assert_teacher_frozen(raw_teacher)
 
             optimizer.step()
+            optimizer.zero_grad(set_to_none=True)
             tokens_seen += tokens_per_step
             step_dt = max(1e-6, time.perf_counter() - step_t0)
             tok_per_sec = tokens_per_step / step_dt
@@ -1383,6 +1405,7 @@ def run_distillation_training(
                     "history": history,
                 }
                 save_atomic_checkpoint(ckpt_state, local_last, backup_last)
+                del ckpt_state
                 write_history_csv(history, out_path / "distill_history.csv", backup_csv)
     finally:
         train_ds.close()
@@ -1399,11 +1422,19 @@ def run_distillation_training(
         teacher_val_ppl=teacher_val_ppl,
     )
 
-    # Restore best Student checkpoint and export HF safetensors
-    best_payload, best_source = load_best_checkpoint(local_best, backup_best, map_location=device)
+    # Free Teacher, compiled wrapper, and optimizer from GPU before loading best checkpoint & generating
+    del raw_teacher, eval_teacher, train_student, optimizer
+    gc.collect()
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
+
+    best_payload, best_source = load_best_checkpoint(local_best, backup_best, map_location="cpu")
+    raw_student.to("cpu")
     if best_payload is not None:
         raw_student.load_state_dict(best_payload["model_state_dict"], strict=True)
         best_val_loss = float(best_payload["best_val_loss"])
+        del best_payload
+        gc.collect()
 
     best_hf_dir = work_path / "best_hf"
     tokenizer = None
@@ -1412,6 +1443,8 @@ def run_distillation_training(
 
         tokenizer = AutoTokenizer.from_pretrained(tokenizer_id)
     raw_student.save_hf_pretrained(best_hf_dir, tokenizer=tokenizer)
+    if device.type == "cuda":
+        torch.cuda.empty_cache()
 
     # Reload verification + generation samples
     generation_samples: list[dict[str, Any]] = []

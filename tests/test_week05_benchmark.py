@@ -36,7 +36,20 @@ class TestWeek05Benchmark(unittest.TestCase):
         w4_by_name = {m["method"]: m for m in w4["methods"]}
         models_by_name = {m["name"]: m for m in w5["models"]}
 
-        self.assertEqual(set(models_by_name.keys()), {"base-bf16", "bnb-int8", "bnb-nf4", "gptq-w4", "awq-w4"})
+        self.assertEqual(
+            set(models_by_name.keys()),
+            {
+                "base-bf16",
+                "bnb-int8",
+                "bnb-nf4",
+                "gptq-w4",
+                "awq-w4",
+                "teacher-0.6b-bf16",
+                "teacher-0.6b-nf4",
+            },
+        )
+        self.assertEqual(models_by_name["teacher-0.6b-bf16"]["repo_id"], "Qwen/Qwen3-0.6B-Base")
+        self.assertEqual(models_by_name["teacher-0.6b-nf4"]["load_mode"], "bnb_nf4")
         for base_user in ("base-bf16", "bnb-int8", "bnb-nf4"):
             self.assertEqual(models_by_name[base_user]["repo_id"], w3["hf_repo_id"])
             self.assertEqual(models_by_name[base_user]["revision"], w3["hf_revision"])
@@ -91,33 +104,85 @@ class TestWeek05Benchmark(unittest.TestCase):
             {
                 "name": "base-bf16",
                 "label": "Base (BF16)",
+                "group": "student-80m",
                 "bits": 16,
                 "val_perplexity": 4.43,
                 "delta_ppl": 0.0,
-                "disk_safetensors_mb": 152.5,
-                "in_memory_param_mb": 152.5,
-                "peak_vram_gen_b1_mb": 280.0,
-                "decode_b1_tok_s": 120.0,
-                "decode_b1_std_tok_s": 2.0,
-                "decode_b8_tok_s": 600.0,
-                "decode_b8_std_tok_s": 10.0,
-                "prefill_tok_s": 25000.0,
+                "disk_safetensors_mb": 305.1,
+                "in_memory_param_mb": 152.55,
+                "embed_param_mb": 111.28,
+                "linear_body_mb": 41.27,
+                "loaded_vram_mb": 153.0,
+                "avg_vram_gen_b1_mb": 158.0,
+                "peak_vram_gen_b1_mb": 163.0,
+                "decode_b1_tok_s": 72.0,
+                "decode_b1_std_tok_s": 1.0,
+                "decode_b8_tok_s": 558.0,
+                "decode_b8_std_tok_s": 5.0,
+                "prefill_tok_s": 176000.0,
+                "prefill_std_tok_s": 4000.0,
+            },
+            {
+                "name": "bnb-nf4",
+                "label": "BnB NF4 (4-bit)",
+                "group": "student-80m",
+                "bits": 4,
+                "val_perplexity": 4.49,
+                "delta_ppl": 0.06,
+                "disk_safetensors_mb": None,
+                "in_memory_param_mb": 121.61,
+                "embed_param_mb": 111.28,
+                "linear_body_mb": 10.33,
+                "loaded_vram_mb": 122.0,
+                "avg_vram_gen_b1_mb": 128.0,
+                "peak_vram_gen_b1_mb": 133.0,
+                "decode_b1_tok_s": 51.0,
+                "decode_b1_std_tok_s": 0.9,
+                "decode_b8_tok_s": 403.0,
+                "decode_b8_std_tok_s": 3.7,
+                "prefill_tok_s": 117000.0,
+                "prefill_std_tok_s": 700.0,
+            },
+            {
+                "name": "teacher-0.6b-bf16",
+                "label": "Qwen3-0.6B (BF16)",
+                "group": "teacher-0.6b",
+                "bits": 16,
+                "val_perplexity": 6.53,
+                "delta_ppl": 0.0,
+                "disk_safetensors_mb": 1137.0,
+                "in_memory_param_mb": 1137.0,
+                "embed_param_mb": 297.0,
+                "linear_body_mb": 840.0,
+                "loaded_vram_mb": 1140.0,
+                "avg_vram_gen_b1_mb": 1160.0,
+                "peak_vram_gen_b1_mb": 1190.0,
+                "decode_b1_tok_s": 40.0,
+                "decode_b1_std_tok_s": 0.5,
+                "decode_b8_tok_s": 280.0,
+                "decode_b8_std_tok_s": 3.0,
+                "prefill_tok_s": 40000.0,
                 "prefill_std_tok_s": 500.0,
             },
             {
-                "name": "gptq-w4",
-                "label": "GPTQ W4",
+                "name": "teacher-0.6b-nf4",
+                "label": "Qwen3-0.6B (NF4)",
+                "group": "teacher-0.6b",
                 "bits": 4,
-                "val_perplexity": 4.55,
-                "delta_ppl": 0.12,
-                "disk_safetensors_mb": 122.0,
-                "in_memory_param_mb": 122.0,
-                "peak_vram_gen_b1_mb": 295.0,
-                "decode_b1_tok_s": 90.0,
-                "decode_b1_std_tok_s": 1.5,
-                "decode_b8_tok_s": 450.0,
-                "decode_b8_std_tok_s": 8.0,
-                "prefill_tok_s": 20000.0,
+                "val_perplexity": 6.80,
+                "delta_ppl": 0.27,
+                "disk_safetensors_mb": None,
+                "in_memory_param_mb": 510.0,
+                "embed_param_mb": 297.0,
+                "linear_body_mb": 213.0,
+                "loaded_vram_mb": 515.0,
+                "avg_vram_gen_b1_mb": 530.0,
+                "peak_vram_gen_b1_mb": 555.0,
+                "decode_b1_tok_s": 30.0,
+                "decode_b1_std_tok_s": 0.5,
+                "decode_b8_tok_s": 210.0,
+                "decode_b8_std_tok_s": 3.0,
+                "prefill_tok_s": 30000.0,
                 "prefill_std_tok_s": 400.0,
             },
         ]
@@ -128,12 +193,15 @@ class TestWeek05Benchmark(unittest.TestCase):
             self.assertTrue(csv_path.exists())
             with csv_path.open("r", encoding="utf-8") as f:
                 loaded = list(csv.DictReader(f))
-            self.assertEqual(len(loaded), 2)
-            self.assertEqual(loaded[1]["name"], "gptq-w4")
+            self.assertEqual(len(loaded), 4)
+            self.assertEqual(loaded[1]["name"], "bnb-nf4")
 
             # Must never raise even if matplotlib is absent on local Conda
             saved = render_benchmark_charts(rows, out_dir)
-            self.assertEqual(set(saved.keys()), {"chart_perplexity", "chart_speed", "chart_memory_vs_ppl"})
+            self.assertEqual(
+                set(saved.keys()),
+                {"chart_perplexity", "chart_speed", "chart_memory_vs_ppl", "chart_scale_effect"},
+            )
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@
     {
       "name": "base-bf16",
       "label": "Base (BF16)",
+      "group": "student-80m",
       "bits": 16,
       "load_mode": "bf16",
       "repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
@@ -31,6 +32,7 @@
     {
       "name": "bnb-int8",
       "label": "BnB INT8",
+      "group": "student-80m",
       "bits": 8,
       "load_mode": "bnb_int8",
       "repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
@@ -39,6 +41,7 @@
     {
       "name": "bnb-nf4",
       "label": "BnB NF4 (4-bit)",
+      "group": "student-80m",
       "bits": 4,
       "load_mode": "bnb_nf4",
       "repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
@@ -47,6 +50,7 @@
     {
       "name": "gptq-w4",
       "label": "GPTQ W4 (g128)",
+      "group": "student-80m",
       "bits": 4,
       "load_mode": "compressed_tensors",
       "repo_id": "cacancap/mini-qwen3-80m-student-base-gptq-w4",
@@ -55,10 +59,29 @@
     {
       "name": "awq-w4",
       "label": "AWQ W4 (g128)",
+      "group": "student-80m",
       "bits": 4,
       "load_mode": "compressed_tensors",
       "repo_id": "cacancap/mini-qwen3-80m-student-base-awq-w4",
       "revision": "c082093a14bff8479394a235da1fc2099ffc0f82"
+    },
+    {
+      "name": "teacher-0.6b-bf16",
+      "label": "Qwen3-0.6B (BF16)",
+      "group": "teacher-0.6b",
+      "bits": 16,
+      "load_mode": "bf16",
+      "repo_id": "Qwen/Qwen3-0.6B-Base",
+      "revision": null
+    },
+    {
+      "name": "teacher-0.6b-nf4",
+      "label": "Qwen3-0.6B (NF4)",
+      "group": "teacher-0.6b",
+      "bits": 4,
+      "load_mode": "bnb_nf4",
+      "repo_id": "Qwen/Qwen3-0.6B-Base",
+      "revision": null
     }
   ]
 }

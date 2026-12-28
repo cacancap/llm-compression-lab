@@ -137,7 +137,24 @@ def load_benchmark_model(
     model.eval()
     load_seconds = round(time.perf_counter() - t0, 2)
     footprint = summarize_model_footprint(model, save_dir=disk_dir)
+
+    # Exact decomposition: unquantized embedding bytes vs quantized/unquantized Transformer body bytes
     embed_weight = model.get_input_embeddings().weight
+    embed_bytes = embed_weight.numel() * embed_weight.element_size()
+    # Account for untied lm_head if present
+    lm_head = model.get_output_embeddings()
+    if lm_head is not None and hasattr(lm_head, "weight") and lm_head.weight.data_ptr() != embed_weight.data_ptr():
+        embed_bytes += lm_head.weight.numel() * lm_head.weight.element_size()
+    embed_param_mb = round(embed_bytes / (1024**2), 2)
+    linear_body_mb = round(max(0.0, float(footprint["in_memory_param_mb"]) - embed_param_mb), 2)
+    loaded_vram_mb = (
+        round(torch.cuda.memory_allocated() / (1024**2), 2) if torch.cuda.is_available() else 0.0
+    )
+
+    footprint["embed_param_mb"] = embed_param_mb
+    footprint["linear_body_mb"] = linear_body_mb
+    footprint["loaded_vram_mb"] = loaded_vram_mb
+
     load_meta = {
         "local_snapshot": str(local_snapshot),
         "load_seconds": load_seconds,
@@ -241,6 +258,32 @@ def measure_prefill_speed(
     return stats
 
 
+def _sample_generation_avg_vram(
+    model: nn.Module,
+    gen_kwargs: dict[str, Any],
+    device: torch.device,
+) -> tuple[float, float]:
+    """Run one dedicated decode pass sampling allocated VRAM at every generated token step."""
+    if device.type != "cuda":
+        return 0.0, 0.0
+
+    from transformers import LogitsProcessor, LogitsProcessorList
+
+    samples_mb: list[float] = []
+
+    class _VramSampler(LogitsProcessor):
+        def __call__(self, input_ids: torch.LongTensor, scores: torch.FloatTensor) -> torch.FloatTensor:
+            samples_mb.append(torch.cuda.memory_allocated(device) / (1024**2))
+            return scores
+
+    torch.cuda.reset_peak_memory_stats(device)
+    model.generate(**gen_kwargs, logits_processor=LogitsProcessorList([_VramSampler()]))
+    _sync_cuda(device)
+    peak_mb = round(torch.cuda.max_memory_allocated(device) / (1024**2), 2)
+    avg_mb = round(statistics.fmean(samples_mb), 2) if samples_mb else peak_mb
+    return avg_mb, peak_mb
+
+
 @torch.inference_mode()
 def measure_generation_speed(
     model: nn.Module,
@@ -253,7 +296,7 @@ def measure_generation_speed(
     timed_runs: int = 5,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Measure greedy autoregressive decoding speed (`use_cache=True`) with warm-up & CUDA sync."""
+    """Measure greedy autoregressive decoding speed + average/peak VRAM across all token steps."""
     model.eval()
     set_seed(seed)
 
@@ -294,11 +337,15 @@ def measure_generation_speed(
     peak_vram_gen_mb = (
         round(torch.cuda.max_memory_allocated(device) / (1024**2), 2) if device.type == "cuda" else 0.0
     )
+    avg_vram_gen_mb, sampled_peak_mb = _sample_generation_avg_vram(model, gen_kwargs, device)
+    peak_vram_gen_mb = max(peak_vram_gen_mb, sampled_peak_mb)
+
     avg_actual_tokens = int(round(statistics.fmean(actual_new_tokens_list)))
     stats = summarize_timing_runs(run_seconds, tokens_per_run=avg_actual_tokens)
     stats["batch_size"] = int(batch_size)
     stats["prompt_tokens"] = prompt_len
     stats["actual_new_tokens_per_seq"] = avg_actual_tokens // batch_size
+    stats["avg_vram_gen_mb"] = avg_vram_gen_mb
     stats["peak_vram_gen_mb"] = peak_vram_gen_mb
     return stats
 
@@ -316,10 +363,15 @@ def write_benchmark_csv(rows: list[dict[str, Any]], csv_path: Path) -> None:
 
 
 def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) -> dict[str, bool]:
-    """Generate 3 publication-ready PNG charts (lazy matplotlib import)."""
+    """Generate 3 core charts for primary group + optional scale-effect chart (`80M` vs `0.6B`)."""
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    saved = {"chart_perplexity": False, "chart_speed": False, "chart_memory_vs_ppl": False}
+    saved = {
+        "chart_perplexity": False,
+        "chart_speed": False,
+        "chart_memory_vs_ppl": False,
+        "chart_scale_effect": False,
+    }
 
     try:
         import matplotlib
@@ -331,18 +383,22 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
         print("[WARN] matplotlib not installed; skipping benchmark PNG charts.")
         return saved
 
-    labels = [r["label"] for r in rows]
-    x = np.arange(len(labels))
-    ppls = [r["val_perplexity"] for r in rows]
-    base_ppl = ppls[0]
+    # Separate primary group (student-80m) from optional scale-reference group (teacher-0.6b)
+    primary_rows = [r for r in rows if r.get("group", "student-80m") == "student-80m"] or list(rows)
+    teacher_rows = [r for r in rows if r.get("group") == "teacher-0.6b"]
 
-    # 1. Perplexity comparison
+    labels = [r["label"] for r in primary_rows]
+    x = np.arange(len(labels))
+    ppls = [r["val_perplexity"] for r in primary_rows]
+    base_ppl = ppls[0]
+    colors = ["#2563eb" if i == 0 else "#0ea5e9" if r["bits"] == 8 else "#f97316" for i, r in enumerate(primary_rows)]
+
+    # 1. Perplexity comparison (primary group)
     fig, ax = plt.subplots(figsize=(8.8, 5.0))
-    colors = ["#2563eb" if i == 0 else "#0ea5e9" if r["bits"] == 8 else "#f97316" for i, r in enumerate(rows)]
     bars = ax.bar(x, ppls, color=colors, width=0.56, edgecolor="#1e293b", linewidth=0.8)
     ax.axhline(base_ppl, color="#1d4ed8", linestyle="--", linewidth=1.2, alpha=0.8, label=f"Baseline ({base_ppl:.3f})")
     top_ppl = max(ppls)
-    for bar, r in zip(bars, rows):
+    for bar, r in zip(bars, primary_rows):
         h = bar.get_height()
         delta = r["delta_ppl"]
         delta_txt = "base" if abs(delta) < 1e-6 else f"{delta:+.3f}"
@@ -357,7 +413,7 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=15, ha="right")
     ax.set_ylabel("Validation Perplexity (lower is better)")
-    ax.set_title("Perplexity Comparison Before vs. After Quantization", pad=12)
+    ax.set_title("Perplexity Comparison Before vs. After Quantization (Mini-Qwen3 80M)", pad=12)
     ax.set_ylim(0, top_ppl * 1.28)
     ax.grid(axis="y", alpha=0.3)
     ax.legend(loc="upper left", frameon=True)
@@ -368,10 +424,10 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
 
     # 2. Speed comparison (Decode B=1, B=8 & Prefill)
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.0, 5.0))
-    b1_tps = [r.get("decode_b1_tok_s", 0.0) or 0.0 for r in rows]
-    b1_std = [r.get("decode_b1_std_tok_s", 0.0) or 0.0 for r in rows]
-    b8_tps = [r.get("decode_b8_tok_s", 0.0) or 0.0 for r in rows]
-    b8_std = [r.get("decode_b8_std_tok_s", 0.0) or 0.0 for r in rows]
+    b1_tps = [r.get("decode_b1_tok_s", 0.0) or 0.0 for r in primary_rows]
+    b1_std = [r.get("decode_b1_std_tok_s", 0.0) or 0.0 for r in primary_rows]
+    b8_tps = [r.get("decode_b8_tok_s", 0.0) or 0.0 for r in primary_rows]
+    b8_std = [r.get("decode_b8_std_tok_s", 0.0) or 0.0 for r in primary_rows]
     w = 0.36
     bars1 = ax1.bar(x - w / 2, b1_tps, w, yerr=b1_std, capsize=3, label="Decode B=1", color="#3b82f6")
     bars2 = ax1.bar(x + w / 2, b8_tps, w, yerr=b8_std, capsize=3, label="Decode B=8", color="#10b981")
@@ -395,8 +451,8 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     ax1.grid(axis="y", alpha=0.3)
     ax1.legend(loc="upper right")
 
-    pf_tps = [r.get("prefill_tok_s", 0.0) or 0.0 for r in rows]
-    pf_std = [r.get("prefill_std_tok_s", 0.0) or 0.0 for r in rows]
+    pf_tps = [r.get("prefill_tok_s", 0.0) or 0.0 for r in primary_rows]
+    pf_std = [r.get("prefill_std_tok_s", 0.0) or 0.0 for r in primary_rows]
     bars_pf = ax2.bar(x, pf_tps, width=0.55, yerr=pf_std, capsize=3, color="#8b5cf6")
     max_pf = max([v + e for v, e in zip(pf_tps, pf_std)] + [1.0])
     for b, err in zip(bars_pf, pf_std):
@@ -421,35 +477,48 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     plt.close(fig)
     saved["chart_speed"] = True
 
-    # 3. Memory breakdown + Memory-vs-PPL trade-off scatter
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.2))
-    disk_mb = [r.get("disk_safetensors_mb") or 0.0 for r in rows]
-    param_mb = [r.get("in_memory_param_mb") or 0.0 for r in rows]
-    vram_mb = [r.get("peak_vram_gen_b1_mb") or 0.0 for r in rows]
-    w3 = 0.26
-    b_disk = ax1.bar(x - w3, disk_mb, w3, label="Disk safetensors (MB)", color="#64748b")
-    b_param = ax1.bar(x, param_mb, w3, label="In-memory Params (MB)", color="#0ea5e9")
-    b_vram = ax1.bar(x + w3, vram_mb, w3, label="Peak VRAM Gen B=1 (MB)", color="#f59e0b")
-    max_mem = max(max(vram_mb), max(param_mb), max(disk_mb), 1.0)
-    for bars_grp in (b_disk, b_param, b_vram):
+    # 3. Stacked Memory Decomposition (Embedding 16-bit vs Quantized Transformer Linear Body) + Avg/Peak VRAM + Scatter
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.3))
+    embed_mb = [r.get("embed_param_mb") or 0.0 for r in primary_rows]
+    body_mb = [r.get("linear_body_mb") or (r.get("in_memory_param_mb") or 0.0) for r in primary_rows]
+    param_mb = [r.get("in_memory_param_mb") or 0.0 for r in primary_rows]
+    avg_vram_mb = [r.get("avg_vram_gen_b1_mb") or 0.0 for r in primary_rows]
+    peak_vram_mb = [r.get("peak_vram_gen_b1_mb") or 0.0 for r in primary_rows]
+    base_body = body_mb[0] if body_mb[0] > 0 else 1.0
+
+    w3 = 0.27
+    ax1.bar(x - w3, embed_mb, w3, label="Embedding 16-bit (Unquantized)", color="#cbd5e1", edgecolor="#475569", linewidth=0.6)
+    b_body = ax1.bar(
+        x - w3,
+        body_mb,
+        w3,
+        bottom=embed_mb,
+        label="70 Transformer Linears (Quantized)",
+        color="#0284c7",
+        edgecolor="#0f172a",
+        linewidth=0.6,
+    )
+    b_avg = ax1.bar(x, avg_vram_mb, w3, label="Avg VRAM Gen B=1 (MB)", color="#10b981")
+    b_peak = ax1.bar(x + w3, peak_vram_mb, w3, label="Peak VRAM Gen B=1 (MB)", color="#f59e0b")
+
+    max_mem = max(max(peak_vram_mb), max(avg_vram_mb), max(param_mb), 1.0)
+    for i, (emb, bod) in enumerate(zip(embed_mb, body_mb)):
+        ratio = base_body / max(bod, 1e-6)
+        tag = f"{bod:.1f}M" if i == 0 else f"{bod:.1f}M\n({ratio:.1f}x)"
+        ax1.text(x[i] - w3, emb + bod + max_mem * 0.015, tag, ha="center", va="bottom", fontsize=7.4, color="#0369a1", fontweight="bold")
+    for bars_grp in (b_avg, b_peak):
         for b in bars_grp:
             h = b.get_height()
             if h > 0:
-                ax1.text(
-                    b.get_x() + b.get_width() / 2,
-                    h + max_mem * 0.012,
-                    f"{h:.0f}",
-                    ha="center",
-                    va="bottom",
-                    fontsize=7.8,
-                )
+                ax1.text(b.get_x() + b.get_width() / 2, h + max_mem * 0.012, f"{h:.0f}", ha="center", va="bottom", fontsize=7.4)
+
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, rotation=18, ha="right")
     ax1.set_ylabel("Megabytes (MB, lower is better)")
-    ax1.set_title("Disk Size vs. Parameter Memory vs. Peak VRAM")
-    ax1.set_ylim(0, max_mem * 1.18)
+    ax1.set_title("Embedding vs. Quantized Linears & Avg/Peak VRAM")
+    ax1.set_ylim(0, max_mem * 1.24)
     ax1.grid(axis="y", alpha=0.3)
-    ax1.legend(fontsize=8.5, loc="upper right")
+    ax1.legend(fontsize=8.0, loc="upper right")
 
     ax2.scatter(param_mb, ppls, s=115, c=colors, edgecolors="#0f172a", zorder=3)
     x_min, x_max = min(param_mb), max(param_mb)
@@ -460,13 +529,9 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     ax2.set_ylim(y_min - y_span * 0.16, y_max + y_span * 0.16)
     x_mid = 0.5 * (x_min + x_max)
 
-    # Smart non-overlapping placement: place labels inward from plot borders and resolve close-Y clusters
     placed: list[tuple[float, float]] = []
     for px, py, lbl in sorted(zip(param_mb, ppls, labels), key=lambda item: (item[0], item[1])):
-        if px <= x_mid:
-            ha, ox = "left", 8
-        else:
-            ha, ox = "right", -8
+        ha, ox = ("left", 8) if px <= x_mid else ("right", -8)
         oy = 0
         for prev_x, prev_y in placed:
             if abs(px - prev_x) < x_span * 0.12 and abs(py - prev_y) < y_span * 0.09:
@@ -491,6 +556,61 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     fig.savefig(out_dir / "chart_memory_vs_ppl.png", dpi=150)
     plt.close(fig)
     saved["chart_memory_vs_ppl"] = True
+
+    # 4. Scale Effect Chart (80M BF16 vs NF4 alongside 0.6B BF16 vs NF4)
+    student_pair = [r for r in primary_rows if r["name"] in ("base-bf16", "bnb-nf4")]
+    if len(student_pair) == 2 and len(teacher_rows) >= 2:
+        pair_rows = student_pair + teacher_rows[:2]
+        p_labels = [r["label"] for r in pair_rows]
+        px_arr = np.arange(len(pair_rows))
+        p_emb = [r.get("embed_param_mb") or 0.0 for r in pair_rows]
+        p_bod = [r.get("linear_body_mb") or 0.0 for r in pair_rows]
+        p_tot = [e + b for e, b in zip(p_emb, p_bod)]
+        p_loaded = [r.get("loaded_vram_mb") or 0.0 for r in pair_rows]
+        p_avg = [r.get("avg_vram_gen_b1_mb") or 0.0 for r in pair_rows]
+        p_peak = [r.get("peak_vram_gen_b1_mb") or 0.0 for r in pair_rows]
+
+        fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.2))
+        ax1.bar(px_arr, p_emb, width=0.52, label="Embedding 16-bit (Unquantized)", color="#cbd5e1", edgecolor="#475569")
+        ax1.bar(px_arr, p_bod, width=0.52, bottom=p_emb, label="Transformer Linears", color="#f97316", edgecolor="#0f172a")
+        max_p = max(p_tot + [1.0])
+        for i in range(len(pair_rows)):
+            txt = f"{p_tot[i]:.0f} MB"
+            if i in (1, 3) and p_tot[i - 1] > 0:
+                pct = (1.0 - p_tot[i] / p_tot[i - 1]) * 100.0
+                txt = f"{p_tot[i]:.0f} MB\n(-{pct:.1f}%)"
+            ax1.text(px_arr[i], p_tot[i] + max_p * 0.02, txt, ha="center", va="bottom", fontsize=8.8, fontweight="bold")
+        ax1.set_xticks(px_arr)
+        ax1.set_xticklabels(p_labels, rotation=15, ha="right")
+        ax1.set_ylabel("In-Memory Parameters (MB)")
+        ax1.set_title("Why Scale Matters: 4-bit Compression on 80M vs. 0.6B")
+        ax1.set_ylim(0, max_p * 1.22)
+        ax1.grid(axis="y", alpha=0.3)
+        ax1.legend(loc="upper left")
+
+        w_v = 0.25
+        b_ld = ax2.bar(px_arr - w_v, p_loaded, w_v, label="Loaded VRAM (Static)", color="#6366f1")
+        b_av = ax2.bar(px_arr, p_avg, w_v, label="Avg VRAM (Gen B=1)", color="#10b981")
+        b_pk = ax2.bar(px_arr + w_v, p_peak, w_v, label="Peak VRAM (Gen B=1)", color="#f59e0b")
+        max_v = max(p_peak + p_avg + p_loaded + [1.0])
+        for grp in (b_ld, b_av, b_pk):
+            for b in grp:
+                h = b.get_height()
+                if h > 0:
+                    ax2.text(b.get_x() + b.get_width() / 2, h + max_v * 0.015, f"{h:.0f}", ha="center", va="bottom", fontsize=7.8)
+        ax2.set_xticks(px_arr)
+        ax2.set_xticklabels(p_labels, rotation=15, ha="right")
+        ax2.set_ylabel("GPU VRAM (MB, lower is better)")
+        ax2.set_title("Loaded vs. Average vs. Peak VRAM (BF16 -> NF4)")
+        ax2.set_ylim(0, max_v * 1.18)
+        ax2.grid(axis="y", alpha=0.3)
+        ax2.legend(loc="upper left")
+
+        fig.tight_layout()
+        fig.savefig(out_dir / "chart_scale_effect.png", dpi=150)
+        plt.close(fig)
+        saved["chart_scale_effect"] = True
+
     return saved
 
 
@@ -521,7 +641,8 @@ def run_benchmark_suite(
     with MemmapTokenDataset(val_bin_path, seq_len=seq_len) as val_ds:
         for entry in config["models"]:
             name = entry["name"]
-            print(f"\n=== Benchmarking: {name} ({entry['label']}) ===")
+            group = entry.get("group", "student-80m")
+            print(f"\n=== Benchmarking [{group}]: {name} ({entry['label']}) ===")
             model, tokenizer, load_meta = load_benchmark_model(entry, hf_token=hf_token)
 
             ppl_metrics = measure_perplexity(
@@ -554,6 +675,7 @@ def run_benchmark_suite(
             raw_entry = {
                 "name": name,
                 "label": entry["label"],
+                "group": group,
                 "bits": int(entry["bits"]),
                 "load_mode": entry["load_mode"],
                 "repo_id": entry["repo_id"],
@@ -570,6 +692,7 @@ def run_benchmark_suite(
             row = {
                 "name": name,
                 "label": entry["label"],
+                "group": group,
                 "bits": int(entry["bits"]),
                 "load_mode": entry["load_mode"],
                 "embed_dtype": load_meta["embed_dtype_actual"],
@@ -579,9 +702,14 @@ def run_benchmark_suite(
                 "val_tokens": int(ppl_metrics["val_tokens_evaluated"]),
                 "disk_safetensors_mb": fp.get("safetensors_mb"),
                 "in_memory_param_mb": fp.get("in_memory_param_mb"),
+                "embed_param_mb": fp.get("embed_param_mb"),
+                "linear_body_mb": fp.get("linear_body_mb"),
+                "loaded_vram_mb": fp.get("loaded_vram_mb"),
                 "quantized_modules": fp.get("quantized_modules_detected"),
                 "peak_vram_eval_mb": ppl_metrics["peak_vram_eval_mb"],
+                "avg_vram_gen_b1_mb": b1.get("avg_vram_gen_mb"),
                 "peak_vram_gen_b1_mb": b1.get("peak_vram_gen_mb"),
+                "avg_vram_gen_b8_mb": b8.get("avg_vram_gen_mb"),
                 "peak_vram_gen_b8_mb": b8.get("peak_vram_gen_mb"),
                 "decode_b1_tok_s": b1.get("mean_tokens_per_sec"),
                 "decode_b1_std_tok_s": b1.get("std_tokens_per_sec"),
@@ -597,20 +725,22 @@ def run_benchmark_suite(
             }
             summary_rows.append(row)
             print(
-                f"[{name}] val_ppl={row['val_perplexity']:.4f} | param_mb={row['in_memory_param_mb']} "
-                f"| vram_b1={row['peak_vram_gen_b1_mb']} MB | decode_b1={row['decode_b1_tok_s']} tok/s "
-                f"| decode_b8={row['decode_b8_tok_s']} tok/s | prefill={row['prefill_tok_s']:,.0f} tok/s"
+                f"[{name}] val_ppl={row['val_perplexity']:.4f} | param={row['in_memory_param_mb']} MB "
+                f"(emb={row['embed_param_mb']}, lin={row['linear_body_mb']}) | loaded_vram={row['loaded_vram_mb']} MB "
+                f"| avg_vram_b1={row['avg_vram_gen_b1_mb']} MB | peak_vram_b1={row['peak_vram_gen_b1_mb']} MB "
+                f"| decode_b1={row['decode_b1_tok_s']} tok/s"
             )
 
             del model
             _cleanup_cuda()
 
-    # Compute delta_ppl relative to configured baseline (default first entry)
-    baseline_name = config.get("baseline_name")
-    baseline_row = next((r for r in summary_rows if r["name"] == baseline_name), summary_rows[0])
-    base_ppl = baseline_row["val_perplexity"]
+    # Compute delta_ppl relative to each group's first (BF16) baseline row
+    group_baselines: dict[str, float] = {}
     for row in summary_rows:
-        row["delta_ppl"] = round(row["val_perplexity"] - base_ppl, 4)
+        g = row["group"]
+        if g not in group_baselines:
+            group_baselines[g] = row["val_perplexity"]
+        row["delta_ppl"] = round(row["val_perplexity"] - group_baselines[g], 4)
 
     write_benchmark_csv(summary_rows, out_dir / "benchmark_summary.csv")
     charts_saved = render_benchmark_charts(summary_rows, out_dir)

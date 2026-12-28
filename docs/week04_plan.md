@@ -18,9 +18,9 @@ Lượng tử hóa mô hình baseline Tuần 3 (**`cacancap/mini-qwen3-80m-stude
 - [x] Cài đặt `src/llm_compression_lab/quantize.py` (nạp calibration kiểm tra chặt `source_split == "train"`, đo footprint, sanity check logits + sinh 5 mẫu, chạy `bitsandbytes` và `llmcompressor`).
 - [x] Tạo CLI `scripts/quantize_week04.py` và notebook `notebooks/week04_colab_quantize.ipynb`.
 - [x] Viết unit test local `tests/test_week04_quant_helpers.py` và kiểm chứng pass toàn bộ `tests/`.
-- [ ] Chạy Giai đoạn 1 trên Google Colab L4: `scripts/check_colab_quant_compat.py --run-awq` → `outputs/week02/colab_quant_compat.json`.
-- [ ] Chạy Giai đoạn 2 trên Google Colab L4 (`notebooks/week04_colab_quantize.ipynb`): hoàn tất `bnb-int8`, `bnb-nf4`, `gptq-w4`, `awq-w4`, đẩy `gptq-w4` & `awq-w4` lên HF Hub Private Repo, push `outputs/week04/` về GitHub.
-- [ ] Điền số liệu thực đo và nhận xét vào `reports/week04_report.md`.
+- [x] Chạy Giai đoạn 1 trên Google Colab L4: `scripts/check_colab_quant_compat.py --run-awq` → `outputs/week02/colab_quant_compat.json` (`ok` toàn bộ cho `Qwen3ForCausalLM`, `bitsandbytes==0.51.0`, `llmcompressor==0.16.0`).
+- [x] Chạy Giai đoạn 2 trên Google Colab L4 (`notebooks/week04_colab_quantize.ipynb`): hoàn tất 4/4 biến thể (`bnb-int8`, `bnb-nf4`, `gptq-w4`, `awq-w4`), nén đúng `70/70` lớp Linear, đẩy `gptq-w4@02ff9dc1` & `awq-w4@c082093a` lên HF Hub Private Repo, push `outputs/week04/` về GitHub.
+- [x] Điền số liệu thực đo và nhận xét vào `reports/week04_report.md`.
 
 ## Lưu ý về công cụ & học phần
 

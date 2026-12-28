@@ -22,7 +22,7 @@ Tự cài đặt từ đầu kiến trúc Transformer decoder-only chuẩn **`Qw
 - [x] Tạo notebook thực hành từng khối `notebooks/week02_qwen3_student.ipynb`.
 - [x] Chạy xong từng phần trong `notebooks/week02_qwen3_student.ipynb`, quan sát được shape và giải thích vai trò từng khối.
 - [x] Kiểm chứng forward trả về `[B, T, V]` không `NaN/Inf`, causal mask bất biến ở `eval()`, `backward()` không lỗi, và logits khớp `transformers.Qwen3ForCausalLM` (`max_abs_diff = 0.0`, lưu ở `outputs/week02/forward_check.json`).
-- [ ] Chạy `scripts/check_colab_quant_compat.py` trên Colab (L4/T4) và lưu `outputs/week02/colab_quant_compat.json` *(sẽ chạy gộp ở đầu phiên Colab Tuần 3)*.
+- [x] Chạy `scripts/check_colab_quant_compat.py` trên Colab L4 và lưu `outputs/week02/colab_quant_compat.json` (`ok` cho `Qwen3ForCausalLM`, `bitsandbytes`, `llmcompressor`).
 - [x] Đóng gói model vào `src/llm_compression_lab/model.py` và thêm unit test `tests/test_week02_model.py`.
 
 ## Cấu hình Mini-Qwen3 đã chốt (`configs/week02.json`)

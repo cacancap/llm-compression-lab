@@ -337,17 +337,18 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     base_ppl = ppls[0]
 
     # 1. Perplexity comparison
-    fig, ax = plt.subplots(figsize=(8.5, 4.8))
+    fig, ax = plt.subplots(figsize=(8.8, 5.0))
     colors = ["#2563eb" if i == 0 else "#0ea5e9" if r["bits"] == 8 else "#f97316" for i, r in enumerate(rows)]
-    bars = ax.bar(x, ppls, color=colors, width=0.58, edgecolor="#1e293b", linewidth=0.8)
+    bars = ax.bar(x, ppls, color=colors, width=0.56, edgecolor="#1e293b", linewidth=0.8)
     ax.axhline(base_ppl, color="#1d4ed8", linestyle="--", linewidth=1.2, alpha=0.8, label=f"Baseline ({base_ppl:.3f})")
+    top_ppl = max(ppls)
     for bar, r in zip(bars, rows):
         h = bar.get_height()
         delta = r["delta_ppl"]
         delta_txt = "base" if abs(delta) < 1e-6 else f"{delta:+.3f}"
         ax.text(
             bar.get_x() + bar.get_width() / 2.0,
-            h + max(ppls) * 0.015,
+            h + top_ppl * 0.018,
             f"{h:.3f}\n({delta_txt})",
             ha="center",
             va="bottom",
@@ -356,17 +357,17 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=15, ha="right")
     ax.set_ylabel("Validation Perplexity (lower is better)")
-    ax.set_title("Perplexity Comparison Before vs. After Quantization")
-    ax.set_ylim(0, max(ppls) * 1.18)
+    ax.set_title("Perplexity Comparison Before vs. After Quantization", pad=12)
+    ax.set_ylim(0, top_ppl * 1.28)
     ax.grid(axis="y", alpha=0.3)
-    ax.legend()
+    ax.legend(loc="upper left", frameon=True)
     fig.tight_layout()
     fig.savefig(out_dir / "chart_perplexity.png", dpi=150)
     plt.close(fig)
     saved["chart_perplexity"] = True
 
     # 2. Speed comparison (Decode B=1, B=8 & Prefill)
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.5, 4.8))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.0, 5.0))
     b1_tps = [r.get("decode_b1_tok_s", 0.0) or 0.0 for r in rows]
     b1_std = [r.get("decode_b1_std_tok_s", 0.0) or 0.0 for r in rows]
     b8_tps = [r.get("decode_b8_tok_s", 0.0) or 0.0 for r in rows]
@@ -374,27 +375,45 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     w = 0.36
     bars1 = ax1.bar(x - w / 2, b1_tps, w, yerr=b1_std, capsize=3, label="Decode B=1", color="#3b82f6")
     bars2 = ax1.bar(x + w / 2, b8_tps, w, yerr=b8_std, capsize=3, label="Decode B=8", color="#10b981")
-    for b in list(bars1) + list(bars2):
+    max_dec = max([v + e for v, e in zip(b1_tps + b8_tps, b1_std + b8_std)] + [1.0])
+    for b, err in zip(list(bars1) + list(bars2), b1_std + b8_std):
         h = b.get_height()
         if h > 0:
-            ax1.text(b.get_x() + b.get_width() / 2, h, f"{h:.0f}", ha="center", va="bottom", fontsize=8)
+            ax1.text(
+                b.get_x() + b.get_width() / 2,
+                h + err + max_dec * 0.018,
+                f"{h:.0f}",
+                ha="center",
+                va="bottom",
+                fontsize=8.5,
+            )
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, rotation=18, ha="right")
     ax1.set_ylabel("Tokens / second (higher is better)")
     ax1.set_title("Autoregressive Decode Throughput (128 new tokens)")
+    ax1.set_ylim(0, max_dec * 1.18)
     ax1.grid(axis="y", alpha=0.3)
-    ax1.legend()
+    ax1.legend(loc="upper right")
 
     pf_tps = [r.get("prefill_tok_s", 0.0) or 0.0 for r in rows]
     pf_std = [r.get("prefill_std_tok_s", 0.0) or 0.0 for r in rows]
     bars_pf = ax2.bar(x, pf_tps, width=0.55, yerr=pf_std, capsize=3, color="#8b5cf6")
-    for b in bars_pf:
+    max_pf = max([v + e for v, e in zip(pf_tps, pf_std)] + [1.0])
+    for b, err in zip(bars_pf, pf_std):
         h = b.get_height()
-        ax2.text(b.get_x() + b.get_width() / 2, h, f"{h:,.0f}", ha="center", va="bottom", fontsize=8.5)
+        ax2.text(
+            b.get_x() + b.get_width() / 2,
+            h + err + max_pf * 0.02,
+            f"{h:,.0f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.5,
+        )
     ax2.set_xticks(x)
     ax2.set_xticklabels(labels, rotation=18, ha="right")
     ax2.set_ylabel("Tokens / second (higher is better)")
     ax2.set_title("Prefill Throughput (batch=8, seq_len=512)")
+    ax2.set_ylim(0, max_pf * 1.18)
     ax2.grid(axis="y", alpha=0.3)
 
     fig.tight_layout()
@@ -403,7 +422,7 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     saved["chart_speed"] = True
 
     # 3. Memory breakdown + Memory-vs-PPL trade-off scatter
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12.8, 5.0))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 5.2))
     disk_mb = [r.get("disk_safetensors_mb") or 0.0 for r in rows]
     param_mb = [r.get("in_memory_param_mb") or 0.0 for r in rows]
     vram_mb = [r.get("peak_vram_gen_b1_mb") or 0.0 for r in rows]
@@ -411,24 +430,58 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     b_disk = ax1.bar(x - w3, disk_mb, w3, label="Disk safetensors (MB)", color="#64748b")
     b_param = ax1.bar(x, param_mb, w3, label="In-memory Params (MB)", color="#0ea5e9")
     b_vram = ax1.bar(x + w3, vram_mb, w3, label="Peak VRAM Gen B=1 (MB)", color="#f59e0b")
+    max_mem = max(max(vram_mb), max(param_mb), max(disk_mb), 1.0)
     for bars_grp in (b_disk, b_param, b_vram):
         for b in bars_grp:
             h = b.get_height()
             if h > 0:
-                ax1.text(b.get_x() + b.get_width() / 2, h + 2, f"{h:.0f}", ha="center", va="bottom", fontsize=7.5)
+                ax1.text(
+                    b.get_x() + b.get_width() / 2,
+                    h + max_mem * 0.012,
+                    f"{h:.0f}",
+                    ha="center",
+                    va="bottom",
+                    fontsize=7.8,
+                )
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels, rotation=18, ha="right")
     ax1.set_ylabel("Megabytes (MB, lower is better)")
     ax1.set_title("Disk Size vs. Parameter Memory vs. Peak VRAM")
-    ax1.set_ylim(0, max(max(vram_mb), max(param_mb), max(disk_mb), 1.0) * 1.18)
+    ax1.set_ylim(0, max_mem * 1.18)
     ax1.grid(axis="y", alpha=0.3)
-    ax1.legend(fontsize=8.5)
+    ax1.legend(fontsize=8.5, loc="upper right")
 
-    ax2.scatter(param_mb, ppls, s=110, c=colors, edgecolors="#0f172a", zorder=3)
-    offsets = [(6, 6), (6, -13), (-72, 6), (6, 13), (-72, -13)]
-    for i, (px, py, lbl) in enumerate(zip(param_mb, ppls, labels)):
-        ox, oy = offsets[i % len(offsets)]
-        ax2.annotate(lbl, (px, py), textcoords="offset points", xytext=(ox, oy), fontsize=8.5)
+    ax2.scatter(param_mb, ppls, s=115, c=colors, edgecolors="#0f172a", zorder=3)
+    x_min, x_max = min(param_mb), max(param_mb)
+    y_min, y_max = min(ppls), max(ppls)
+    x_span = max(x_max - x_min, 10.0)
+    y_span = max(y_max - y_min, 0.02)
+    ax2.set_xlim(x_min - x_span * 0.10, x_max + x_span * 0.16)
+    ax2.set_ylim(y_min - y_span * 0.16, y_max + y_span * 0.16)
+    x_mid = 0.5 * (x_min + x_max)
+
+    # Smart non-overlapping placement: place labels inward from plot borders and resolve close-Y clusters
+    placed: list[tuple[float, float]] = []
+    for px, py, lbl in sorted(zip(param_mb, ppls, labels), key=lambda item: (item[0], item[1])):
+        if px <= x_mid:
+            ha, ox = "left", 8
+        else:
+            ha, ox = "right", -8
+        oy = 0
+        for prev_x, prev_y in placed:
+            if abs(px - prev_x) < x_span * 0.12 and abs(py - prev_y) < y_span * 0.09:
+                oy = 11 if py >= prev_y else -11
+        placed.append((px, py))
+        ax2.annotate(
+            lbl,
+            (px, py),
+            textcoords="offset points",
+            xytext=(ox, oy),
+            ha=ha,
+            va="center",
+            fontsize=8.8,
+            bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.78},
+        )
     ax2.set_xlabel("In-Memory Parameter Size (MB, lower is better)")
     ax2.set_ylabel("Validation Perplexity (lower is better)")
     ax2.set_title("Quality vs. Memory Trade-off (Lower-Left is Better)")

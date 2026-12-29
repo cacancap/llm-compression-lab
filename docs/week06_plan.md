@@ -19,15 +19,15 @@ Do đó Tuần 6 chia làm 3 giai đoạn tách biệt (có thể chạy độc 
    - Tinh chỉnh nhẹ `Qwen/Qwen3-0.6B-Base` trên `train.bin` (`450` bước × `32,768` tok/bước = `14.75M` tokens, `seed = 100` tách biệt với Student, `fp32` master weights + `autocast(bfloat16)` + `activation_checkpointing` + chunked CE `chunk_tokens = 256`, `save_interval = 150`).
    - Đóng băng và đẩy lên HF Hub Private (`<user>/qwen3-0.6b-teacher-tinystories-v1`) kèm `revision` vào `outputs/week06/teacher_finetune_summary.json`.
 2. **Phase 6B — Pilot Tuning (`--mode pilot`)**:
-   - Thử 3 cặp `(T=1.5, α=0.5)`, `(T=2.0, α=0.5)`, `(T=2.0, α=0.7)` trong `200` bước/cấu hình (`pilot_warmup_steps = 30`, tắt `--compile`, hỗ trợ `--wandb`).
+   - Thử 4 cặp `(T=1.0, α=0.5)`, `(T=1.5, α=0.5)`, `(T=2.0, α=0.5)`, `(T=2.0, α=0.7)` trong `200` bước/cấu hình (`pilot_warmup_steps = 30`, hỗ trợ tự động đọc & gộp kết quả đã lưu trên Drive để không ghi đè mất dữ liệu cũ, hỗ trợ `--compile` và `--wandb`).
    - Ghi bảng xếp hạng `outputs/week06/pilot_tuning.csv` và chọn cặp `(T*, α*)` có `val_ppl` tốt nhất.
 3. **Phase 6C — Full Knowledge Distillation (`--mode distill`)**:
    - Chưng cất `Mini-Qwen3 (~80M)` trong `4,600` bước (`seqs_per_step = 128`, `65,536` tok/bước, `seed = 42`):
-     - A100: `micro_batch_size = 8, grad_accum_steps = 16`.
-     - L4: `micro_batch_size = 4, grad_accum_steps = 32`.
-   - Chia lát `chunk_tokens = 256` trong `compute_distillation_loss` bọc `torch.utils.checkpoint.checkpoint(..., use_reentrant=False)` để giải phóng bộ nhớ activation `fp32` giữa các lát trên `V = 151,936`.
+     - L4 (mục tiêu chính): `micro_batch_size = 4, grad_accum_steps = 32`.
+     - A100 (tương thích tự động): `micro_batch_size = 8, grad_accum_steps = 16`.
+   - Sử dụng `autograd.Function` giải tích (`chunk_tokens = 1024`) tính đồng thời loss và `p_S - p_T` bằng `fp32` trước khi ép về `s_logits.dtype` (không recompute khi backward, chỉ softmax 1 lần khi $T=1.0$).
    - Bật `torch.compile` cho cả `student` (`raw_student` tách riêng) lẫn `teacher` đóng băng (luôn gọi `teacher(x, use_cache=False)`, có `try/except` fallback về bản gốc nếu compile lỗi).
-   - `save_interval = 500` lưu atomic `last.pt` & `best.pt` lên Google Drive; khi `--resume`, tự động lọc bỏ mọi dòng `step > resume_step` trong `distill_history.csv`.
+   - `save_interval = 250` (~30–35 phút/checkpoint trên L4) lưu atomic `last.pt` & `best.pt` lên Google Drive; khi `--resume`, tự động lọc bỏ mọi dòng `step > resume_step` trong `distill_history.csv`.
    - Cuối phiên tự động đẩy `best_hf` lên HF Hub Private (`<user>/mini-qwen3-80m-student-distilled-v1`) và backup toàn bộ log/ảnh (`distill_summary.json`, `distill_history.csv`, `distill_loss_curve.png`, `generation_samples.json`) sang Google Drive.
 
 ## 3. Công thức mất mát

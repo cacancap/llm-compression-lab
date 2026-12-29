@@ -138,21 +138,99 @@ def compute_chunked_ce_loss(
     return ce_sum_total / float(total_tokens)
 
 
-def _chunk_kd_ce_sums(
-    s_chunk: torch.Tensor,
-    t_chunk: torch.Tensor,
-    y_chunk: torch.Tensor,
-    temperature: float,
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Compute summed KL (unscaled by T^2) and summed CE over a single token chunk in fp32."""
-    s_fp32 = s_chunk.float()
-    t_fp32 = t_chunk.float()
-    ce_sum = F.cross_entropy(s_fp32, y_chunk, reduction="sum")
-    inv_t = 1.0 / temperature
-    s_log_p = F.log_softmax(s_fp32 * inv_t, dim=-1)
-    t_log_p = F.log_softmax(t_fp32 * inv_t, dim=-1)
-    kl_sum = F.kl_div(s_log_p, t_log_p, log_target=True, reduction="sum")
-    return kl_sum, ce_sum
+class _ChunkedDistillationLossFn(torch.autograd.Function):
+    """Analytical chunked Hinton KD + CE loss avoiding backward activation recomputation.
+
+    Computes exact scalar (total_loss, kl_loss, ce_loss) and exact dL/d(student_logits)
+    strictly in fp32 per chunk of `chunk_tokens`, then casts each chunk's gradient to
+    `s_flat.dtype`. When T == 1.0, Student softmax is computed only once per chunk.
+    """
+
+    @staticmethod
+    def forward(  # type: ignore[override]
+        ctx: Any,
+        s_flat: torch.Tensor,
+        t_flat: torch.Tensor,
+        y_flat: torch.Tensor,
+        temperature: float,
+        alpha: float,
+        chunk_tokens: int,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        total_tokens = int(y_flat.numel())
+        step_size = total_tokens if chunk_tokens <= 0 else int(chunk_tokens)
+        need_grad = bool(ctx.needs_input_grad[0])
+        grad_s_flat = torch.empty_like(s_flat) if need_grad else None
+
+        inv_n = 1.0 / float(total_tokens)
+        inv_t = 1.0 / float(temperature)
+        unit_temp = abs(float(temperature) - 1.0) < 1e-12
+
+        kl_sum_total = s_flat.new_zeros((), dtype=torch.float32)
+        ce_sum_total = s_flat.new_zeros((), dtype=torch.float32)
+
+        for start in range(0, total_tokens, step_size):
+            end = min(start + step_size, total_tokens)
+            s_fp32 = s_flat[start:end].float()
+            t_fp32 = t_flat[start:end].float()
+            y_chunk = y_flat[start:end]
+            chunk_len = end - start
+
+            if unit_temp:
+                s_log_p = F.log_softmax(s_fp32, dim=-1)
+                t_log_p = F.log_softmax(t_fp32, dim=-1)
+                ce_sum_total = ce_sum_total + F.nll_loss(s_log_p, y_chunk, reduction="sum")
+                p_t = t_log_p.exp()
+                kl_sum_total = kl_sum_total + (p_t * (t_log_p - s_log_p)).sum()
+                if need_grad and grad_s_flat is not None:
+                    # alpha*(p_s - p_t) + (1 - alpha)*(p_s - e_y) = p_s - alpha*p_t - (1 - alpha)*e_y
+                    g = s_log_p.exp()
+                    if alpha > 0.0:
+                        g.add_(p_t, alpha=-alpha)
+                    if alpha < 1.0:
+                        row_idx = torch.arange(chunk_len, device=y_chunk.device)
+                        g[row_idx, y_chunk] -= 1.0 - alpha
+                    g.mul_(inv_n)
+                    grad_s_flat[start:end] = g.to(dtype=s_flat.dtype)
+            else:
+                s_log_p1 = F.log_softmax(s_fp32, dim=-1)
+                ce_sum_total = ce_sum_total + F.nll_loss(s_log_p1, y_chunk, reduction="sum")
+                s_log_pt = F.log_softmax(s_fp32 * inv_t, dim=-1)
+                t_log_pt = F.log_softmax(t_fp32 * inv_t, dim=-1)
+                p_tt = t_log_pt.exp()
+                kl_sum_total = kl_sum_total + (p_tt * (t_log_pt - s_log_pt)).sum()
+                if need_grad and grad_s_flat is not None:
+                    # (alpha * T * (p_s_T - p_t_T) + (1 - alpha) * (p_s_1 - e_y)) / N
+                    g = s_log_pt.exp()
+                    g.sub_(p_tt)
+                    g.mul_(alpha * float(temperature))
+                    if alpha < 1.0:
+                        g.add_(s_log_p1.exp(), alpha=(1.0 - alpha))
+                        row_idx = torch.arange(chunk_len, device=y_chunk.device)
+                        g[row_idx, y_chunk] -= 1.0 - alpha
+                    g.mul_(inv_n)
+                    grad_s_flat[start:end] = g.to(dtype=s_flat.dtype)
+
+        kl_loss = (kl_sum_total * inv_n) * (float(temperature) * float(temperature))
+        ce_loss = ce_sum_total * inv_n
+        total_loss = alpha * kl_loss + (1.0 - alpha) * ce_loss
+
+        ctx.mark_non_differentiable(kl_loss, ce_loss)
+        if need_grad and grad_s_flat is not None:
+            ctx.save_for_backward(grad_s_flat)
+        return total_loss, kl_loss, ce_loss
+
+    @staticmethod
+    def backward(  # type: ignore[override]
+        ctx: Any,
+        grad_total: torch.Tensor,
+        _grad_kl: torch.Tensor | None,
+        _grad_ce: torch.Tensor | None,
+    ) -> tuple[torch.Tensor | None, None, None, None, None, None]:
+        if not ctx.needs_input_grad[0]:
+            return None, None, None, None, None, None
+        (grad_s_flat,) = ctx.saved_tensors
+        scale = grad_total.to(dtype=grad_s_flat.dtype)
+        return grad_s_flat * scale, None, None, None, None, None
 
 
 def compute_distillation_loss(
@@ -161,18 +239,18 @@ def compute_distillation_loss(
     targets: torch.Tensor,
     temperature: float = 2.0,
     alpha: float = 0.5,
-    chunk_tokens: int = 256,
+    chunk_tokens: int = 1024,
     use_checkpoint: bool = True,
 ) -> tuple[torch.Tensor, dict[str, float]]:
-    """Compute Hinton soft-label KL + hard-label CE loss with chunked activation checkpointing.
+    """Compute Hinton soft-label KL + hard-label CE loss via analytical chunked autograd.
 
     L_total = alpha * (T^2 * KL(softmax(z_T / T) || softmax(z_S / T))) + (1 - alpha) * CE(z_S, y)
 
-    Each chunk of `chunk_tokens` flattened tokens is optionally wrapped with
-    `torch.utils.checkpoint.checkpoint(..., use_reentrant=False)` when `student_logits.requires_grad`
-    is True so Autograd frees intermediate `[chunk_tokens, vocab_size]` fp32 log-softmax tensors
-    between chunks.
+    Uses `_ChunkedDistillationLossFn` to compute loss and exact fp32 gradients chunk-by-chunk
+    without backward activation recomputation (`use_checkpoint` is accepted for backward API
+    compatibility).
     """
+    _ = use_checkpoint  # kept for signature compatibility; analytical chunked autograd frees chunks directly
     if temperature <= 0.0:
         raise ValueError(f"temperature must be > 0, got {temperature}")
     if not (0.0 <= alpha <= 1.0):
@@ -197,30 +275,14 @@ def compute_distillation_loss(
         raise ValueError("targets must contain at least one token.")
 
     step_size = total_tokens if (chunk_tokens is None or chunk_tokens <= 0) else int(chunk_tokens)
-    do_ckpt = bool(use_checkpoint and s_flat.requires_grad)
-
-    kl_sum_total: torch.Tensor | None = None
-    ce_sum_total: torch.Tensor | None = None
-
-    def _chunk_fn(s_c: torch.Tensor, t_c: torch.Tensor, y_c: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        return _chunk_kd_ce_sums(s_c, t_c, y_c, temperature)
-
-    for start in range(0, total_tokens, step_size):
-        end = min(start + step_size, total_tokens)
-        s_chunk = s_flat[start:end]
-        t_chunk = t_flat[start:end]
-        y_chunk = y_flat[start:end]
-        if do_ckpt:
-            kl_c, ce_c = grad_checkpoint(_chunk_fn, s_chunk, t_chunk, y_chunk, use_reentrant=False)
-        else:
-            kl_c, ce_c = _chunk_fn(s_chunk, t_chunk, y_chunk)
-        kl_sum_total = kl_c if kl_sum_total is None else (kl_sum_total + kl_c)
-        ce_sum_total = ce_c if ce_sum_total is None else (ce_sum_total + ce_c)
-
-    assert kl_sum_total is not None and ce_sum_total is not None
-    kl_loss = (kl_sum_total / float(total_tokens)) * (temperature * temperature)
-    ce_loss = ce_sum_total / float(total_tokens)
-    total_loss = alpha * kl_loss + (1.0 - alpha) * ce_loss
+    total_loss, kl_loss, ce_loss = _ChunkedDistillationLossFn.apply(
+        s_flat,
+        t_flat,
+        y_flat,
+        float(temperature),
+        float(alpha),
+        step_size,
+    )
 
     metrics = {
         "total_loss": float(total_loss.detach().item()),
@@ -892,6 +954,55 @@ def load_frozen_teacher(
     return freeze_teacher_model(teacher)
 
 
+def _load_existing_pilot_results(
+    output_dir: Path,
+    backup_dir: Path | None,
+) -> dict[str, dict[str, Any]]:
+    """Load previously completed pilot candidate rows from local output and Drive backup (non-destructive)."""
+    existing: dict[str, dict[str, Any]] = {}
+    search_dirs: list[Path] = []
+    if backup_dir is not None:
+        search_dirs.append(backup_dir)
+    search_dirs.append(output_dir)
+
+    for d in search_dirs:
+        json_path = d / "pilot_tuning.json"
+        if json_path.exists():
+            try:
+                payload = json.loads(json_path.read_text(encoding="utf-8"))
+                for row in payload.get("candidates", []):
+                    name = row.get("name")
+                    if name:
+                        existing[str(name)] = dict(row)
+            except Exception:  # noqa: BLE001
+                pass
+        csv_path = d / "pilot_tuning.csv"
+        if csv_path.exists():
+            try:
+                with csv_path.open("r", encoding="utf-8", newline="") as f:
+                    for raw_row in csv.DictReader(f):
+                        name = raw_row.get("name")
+                        if not name or str(name) in existing:
+                            continue
+                        parsed: dict[str, Any] = {"name": str(name)}
+                        for k, v in raw_row.items():
+                            if k == "name" or v is None or v == "":
+                                continue
+                            if k in ("steps", "pilot_warmup_steps", "tokens_seen"):
+                                parsed[k] = int(float(v))
+                            elif k == "compiled":
+                                parsed[k] = str(v).lower() == "true"
+                            else:
+                                try:
+                                    parsed[k] = float(v)
+                                except ValueError:
+                                    parsed[k] = v
+                        existing[str(name)] = parsed
+            except Exception:  # noqa: BLE001
+                pass
+    return existing
+
+
 def run_distillation_pilot(
     model_cfg: Qwen3StudentConfig,
     pilot_cfg: dict[str, Any],
@@ -901,12 +1012,14 @@ def run_distillation_pilot(
     device: torch.device,
     teacher_revision: str | None = None,
     backup_dir: str | Path | None = None,
+    compile_model: bool = False,
+    force_rerun: bool = False,
     use_wandb: bool = False,
     wandb_project: str = "llm-compression-lab",
     hf_token: str | None = None,
     teacher_model: nn.Module | None = None,
 ) -> dict[str, Any]:
-    """Phase 6B: Short pilot sweep over `(temperature, alpha)` with `pilot_warmup_steps=30` (no compile)."""
+    """Phase 6B: Pilot sweep over `(temperature, alpha)` merging any completed Drive/local candidates."""
     if device.type == "cuda":
         torch.set_float32_matmul_precision("high")
         torch.cuda.reset_peak_memory_stats(device)
@@ -923,7 +1036,7 @@ def run_distillation_pilot(
     weight_decay = float(pilot_cfg.get("weight_decay", 0.1))
     grad_clip = float(pilot_cfg.get("grad_clip", 1.0))
     dtype_name = str(pilot_cfg.get("dtype", "bfloat16"))
-    chunk_tokens = int(pilot_cfg.get("chunk_tokens", 256))
+    chunk_tokens = int(pilot_cfg.get("chunk_tokens", 1024))
     log_interval = int(pilot_cfg.get("log_interval", 50))
     eval_bs, eval_batches = _resolve_eval_batch_and_count(pilot_cfg, micro_batch_size)
     seed = int(pilot_cfg.get("seed", 42))
@@ -934,163 +1047,208 @@ def run_distillation_pilot(
     backup_path = Path(backup_dir) if backup_dir is not None else None
     out_path.mkdir(parents=True, exist_ok=True)
 
-    teacher = (
-        freeze_teacher_model(teacher_model.to(device))
-        if teacher_model is not None
-        else load_frozen_teacher(teacher_repo_id, device, teacher_revision=teacher_revision, hf_token=hf_token)
-    )
+    merged_results = {} if force_rerun else _load_existing_pilot_results(out_path, backup_path)
+    pending_candidates = [c for c in candidates if str(c["name"]) not in merged_results]
+    for c in candidates:
+        cname = str(c["name"])
+        if cname in merged_results:
+            prev = merged_results[cname]
+            print(
+                f"[pilot-skip] Reusing existing result for {cname}: "
+                f"val_loss={prev.get('val_loss')}, val_ppl={prev.get('val_perplexity')}"
+            )
 
-    train_ds = MemmapTokenDataset(data_path / "train.bin", seq_len=seq_len)
-    val_ds = MemmapTokenDataset(data_path / "val.bin", seq_len=seq_len)
-
-    results: list[dict[str, Any]] = []
     t_all = time.perf_counter()
+    teacher_compiled = False
+    student_compiled_any = False
 
-    try:
-        for cand in candidates:
-            name = str(cand["name"])
-            temperature = float(cand["temperature"])
-            alpha = float(cand["alpha"])
-            print(f"\n=== Pilot [{name}]: T={temperature}, alpha={alpha}, steps={max_steps}, warmup={warmup_steps} ===")
+    if pending_candidates:
+        raw_teacher = (
+            freeze_teacher_model(teacher_model.to(device))
+            if teacher_model is not None
+            else load_frozen_teacher(teacher_repo_id, device, teacher_revision=teacher_revision, hf_token=hf_token)
+        )
+        eval_teacher, teacher_compiled = maybe_compile_model(raw_teacher, compile_model, device, label="pilot-teacher")
 
-            set_seed(seed)
-            batcher = DeterministicChunkBatcher(train_ds, seqs_per_step=seqs_per_step, seed=seed)
-            student = MiniQwen3ForCausalLM(model_cfg).to(device).train()
-            optimizer = build_adamw_optimizer(student, lr=lr, weight_decay=weight_decay)
+        train_ds = MemmapTokenDataset(data_path / "train.bin", seq_len=seq_len)
+        val_ds = MemmapTokenDataset(data_path / "val.bin", seq_len=seq_len)
 
-            wandb_run = None
-            if use_wandb:
-                try:
-                    import wandb
-
-                    wandb_run = wandb.init(
-                        project=wandb_project,
-                        name=f"week06-pilot-{name}",
-                        config={
-                            "phase": "6B_pilot",
-                            "candidate": name,
-                            "temperature": temperature,
-                            "alpha": alpha,
-                            "max_steps": max_steps,
-                            "pilot_warmup_steps": warmup_steps,
-                            "seed": seed,
-                        },
-                        reinit=True,
-                    )
-                except ImportError:
-                    print("[WARN] --wandb enabled but `wandb` is not installed; continuing without W&B.")
-
-            t0 = time.perf_counter()
-            last_total = 0.0
-            last_kl = 0.0
-            last_ce = 0.0
-            try:
-                for step in range(max_steps):
-                    current_lr = get_cosine_lr(step, max_steps, lr, min_lr, warmup_steps)
-                    for group in optimizer.param_groups:
-                        group["lr"] = current_lr
-
-                    optimizer.zero_grad(set_to_none=True)
-                    accum_total = 0.0
-                    accum_kl = 0.0
-                    accum_ce = 0.0
-
-                    for micro_idx in range(grad_accum_steps):
-                        x, y = batcher.get_micro_batch(step, micro_idx, micro_batch_size)
-                        x = x.to(device, non_blocking=True)
-                        y = y.to(device, non_blocking=True)
-                        with torch.no_grad(), get_autocast_context(device, dtype_name):
-                            t_logits = forward_teacher_logits(teacher, x)
-                        with get_autocast_context(device, dtype_name):
-                            s_logits, _ = student(x)
-                        loss, parts = compute_distillation_loss(
-                            s_logits,
-                            t_logits,
-                            y,
-                            temperature=temperature,
-                            alpha=alpha,
-                            chunk_tokens=chunk_tokens,
-                            use_checkpoint=True,
-                        )
-                        (loss / grad_accum_steps).backward()
-                        accum_total += parts["total_loss"] / grad_accum_steps
-                        accum_kl += parts["kl_loss"] / grad_accum_steps
-                        accum_ce += parts["ce_loss"] / grad_accum_steps
-                        del s_logits, t_logits, loss, x, y
-
-                    if not (math.isfinite(accum_total) and math.isfinite(accum_kl) and math.isfinite(accum_ce)):
-                        raise RuntimeError(f"Non-finite pilot loss in {name} at step {step}")
-
-                    torch.nn.utils.clip_grad_norm_(student.parameters(), grad_clip)
-                    optimizer.step()
-                    optimizer.zero_grad(set_to_none=True)
-                    last_total, last_kl, last_ce = accum_total, accum_kl, accum_ce
-
-                    if step == 0 or (step + 1) % log_interval == 0 or step == max_steps - 1:
-                        print(
-                            f"  [pilot {name} {step + 1:3d}/{max_steps}] total={accum_total:.4f} "
-                            f"kl={accum_kl:.4f} ce={accum_ce:.4f} lr={current_lr:.2e}"
-                        )
-                        if wandb_run is not None:
-                            wandb_run.log(
-                                {
-                                    "pilot/total_loss": accum_total,
-                                    "pilot/kl_loss": accum_kl,
-                                    "pilot/ce_loss": accum_ce,
-                                    "pilot/lr": current_lr,
-                                },
-                                step=step + 1,
-                            )
-
-                assert_teacher_frozen(teacher)
-                val_metrics = evaluate_student_val(
-                    student,
-                    val_ds,
-                    batch_size=eval_bs,
-                    max_batches=eval_batches,
-                    device=device,
-                    dtype_name=dtype_name,
-                )
-                elapsed_cand = time.perf_counter() - t0
-                if wandb_run is not None:
-                    wandb_run.log(
-                        {"pilot/val_loss": val_metrics["val_loss"], "pilot/val_ppl": val_metrics["val_perplexity"]},
-                        step=max_steps,
-                    )
-
-                row = {
-                    "name": name,
-                    "temperature": temperature,
-                    "alpha": alpha,
-                    "steps": max_steps,
-                    "pilot_warmup_steps": warmup_steps,
-                    "tokens_seen": max_steps * tokens_per_step,
-                    "final_train_total_loss": round(last_total, 5),
-                    "final_train_kl_loss": round(last_kl, 5),
-                    "final_train_ce_loss": round(last_ce, 5),
-                    "val_loss": round(val_metrics["val_loss"], 5),
-                    "val_perplexity": round(val_metrics["val_perplexity"], 4),
-                    "elapsed_seconds": round(elapsed_cand, 2),
-                }
-                results.append(row)
+        try:
+            for cand in pending_candidates:
+                name = str(cand["name"])
+                temperature = float(cand["temperature"])
+                alpha = float(cand["alpha"])
                 print(
-                    f"  => [{name}] val_loss={row['val_loss']:.4f}, val_ppl={row['val_perplexity']:.2f} "
-                    f"({elapsed_cand:.1f}s)"
+                    f"\n=== Pilot [{name}]: T={temperature}, alpha={alpha}, steps={max_steps}, "
+                    f"warmup={warmup_steps}, compile={compile_model} ==="
                 )
-            finally:
-                if wandb_run is not None:
-                    wandb_run.finish()
-                del student, optimizer
-                gc.collect()
-                if device.type == "cuda":
-                    torch.cuda.empty_cache()
-    finally:
-        train_ds.close()
-        val_ds.close()
 
-    results_sorted = sorted(results, key=lambda r: r["val_perplexity"])
+                set_seed(seed)
+                batcher = DeterministicChunkBatcher(train_ds, seqs_per_step=seqs_per_step, seed=seed)
+                raw_student = MiniQwen3ForCausalLM(model_cfg).to(device).train()
+                optimizer = build_adamw_optimizer(raw_student, lr=lr, weight_decay=weight_decay)
+                train_student, student_compiled = maybe_compile_model(
+                    raw_student, compile_model, device, label=f"pilot-student-{name}"
+                )
+                student_compiled_any = student_compiled_any or student_compiled
+
+                wandb_run = None
+                if use_wandb:
+                    try:
+                        import wandb
+
+                        wandb_run = wandb.init(
+                            project=wandb_project,
+                            name=f"week06-pilot-{name}",
+                            config={
+                                "phase": "6B_pilot",
+                                "candidate": name,
+                                "temperature": temperature,
+                                "alpha": alpha,
+                                "max_steps": max_steps,
+                                "pilot_warmup_steps": warmup_steps,
+                                "chunk_tokens": chunk_tokens,
+                                "compiled": student_compiled,
+                                "seed": seed,
+                            },
+                            reinit="finish_previous",
+                        )
+                    except ImportError:
+                        print("[WARN] --wandb enabled but `wandb` is not installed; continuing without W&B.")
+
+                t0 = time.perf_counter()
+                last_total = 0.0
+                last_kl = 0.0
+                last_ce = 0.0
+                try:
+                    for step in range(max_steps):
+                        step_t0 = time.perf_counter()
+                        current_lr = get_cosine_lr(step, max_steps, lr, min_lr, warmup_steps)
+                        for group in optimizer.param_groups:
+                            group["lr"] = current_lr
+
+                        optimizer.zero_grad(set_to_none=True)
+                        accum_total = 0.0
+                        accum_kl = 0.0
+                        accum_ce = 0.0
+
+                        for micro_idx in range(grad_accum_steps):
+                            x, y = batcher.get_micro_batch(step, micro_idx, micro_batch_size)
+                            x = x.to(device, non_blocking=True)
+                            y = y.to(device, non_blocking=True)
+                            with torch.no_grad(), get_autocast_context(device, dtype_name):
+                                if teacher_compiled:
+                                    try:
+                                        t_logits = forward_teacher_logits(eval_teacher, x)
+                                    except Exception as exc:  # noqa: BLE001
+                                        print(f"[WARN] Compiled pilot teacher failed ({exc}); using eager teacher.")
+                                        eval_teacher = raw_teacher
+                                        teacher_compiled = False
+                                        t_logits = forward_teacher_logits(eval_teacher, x)
+                                else:
+                                    t_logits = forward_teacher_logits(eval_teacher, x)
+                            with get_autocast_context(device, dtype_name):
+                                s_logits, _ = train_student(x)
+                            loss, parts = compute_distillation_loss(
+                                s_logits,
+                                t_logits,
+                                y,
+                                temperature=temperature,
+                                alpha=alpha,
+                                chunk_tokens=chunk_tokens,
+                            )
+                            (loss / grad_accum_steps).backward()
+                            accum_total += parts["total_loss"] / grad_accum_steps
+                            accum_kl += parts["kl_loss"] / grad_accum_steps
+                            accum_ce += parts["ce_loss"] / grad_accum_steps
+                            del s_logits, t_logits, loss, x, y
+
+                        if not (math.isfinite(accum_total) and math.isfinite(accum_kl) and math.isfinite(accum_ce)):
+                            raise RuntimeError(f"Non-finite pilot loss in {name} at step {step}")
+
+                        torch.nn.utils.clip_grad_norm_(raw_student.parameters(), grad_clip)
+                        optimizer.step()
+                        optimizer.zero_grad(set_to_none=True)
+                        last_total, last_kl, last_ce = accum_total, accum_kl, accum_ce
+                        tok_per_sec = tokens_per_step / max(1e-6, time.perf_counter() - step_t0)
+
+                        if step == 0 or (step + 1) % log_interval == 0 or step == max_steps - 1:
+                            print(
+                                f"  [pilot {name} {step + 1:3d}/{max_steps}] total={accum_total:.4f} "
+                                f"kl={accum_kl:.4f} ce={accum_ce:.4f} lr={current_lr:.2e} tok/s={tok_per_sec:,.0f}"
+                            )
+                            if wandb_run is not None:
+                                wandb_run.log(
+                                    {
+                                        "pilot/total_loss": accum_total,
+                                        "pilot/kl_loss": accum_kl,
+                                        "pilot/ce_loss": accum_ce,
+                                        "pilot/lr": current_lr,
+                                        "pilot/tokens_per_sec": tok_per_sec,
+                                    },
+                                    step=step + 1,
+                                )
+
+                    assert_teacher_frozen(raw_teacher)
+                    val_metrics = evaluate_student_val(
+                        raw_student,
+                        val_ds,
+                        batch_size=eval_bs,
+                        max_batches=eval_batches,
+                        device=device,
+                        dtype_name=dtype_name,
+                    )
+                    elapsed_cand = time.perf_counter() - t0
+                    avg_tok_s = (max_steps * tokens_per_step) / max(1e-6, elapsed_cand)
+                    if wandb_run is not None:
+                        wandb_run.log(
+                            {"pilot/val_loss": val_metrics["val_loss"], "pilot/val_ppl": val_metrics["val_perplexity"]},
+                            step=max_steps,
+                        )
+
+                    row = {
+                        "name": name,
+                        "temperature": temperature,
+                        "alpha": alpha,
+                        "steps": max_steps,
+                        "pilot_warmup_steps": warmup_steps,
+                        "tokens_seen": max_steps * tokens_per_step,
+                        "final_train_total_loss": round(last_total, 5),
+                        "final_train_kl_loss": round(last_kl, 5),
+                        "final_train_ce_loss": round(last_ce, 5),
+                        "val_loss": round(val_metrics["val_loss"], 5),
+                        "val_perplexity": round(val_metrics["val_perplexity"], 4),
+                        "elapsed_seconds": round(elapsed_cand, 2),
+                        "avg_tokens_per_sec": round(avg_tok_s, 1),
+                        "compiled": bool(student_compiled),
+                    }
+                    merged_results[name] = row
+                    print(
+                        f"  => [{name}] val_loss={row['val_loss']:.4f}, val_ppl={row['val_perplexity']:.2f} "
+                        f"({elapsed_cand:.1f}s, avg={avg_tok_s:,.0f} tok/s)"
+                    )
+                finally:
+                    if wandb_run is not None:
+                        wandb_run.finish()
+                    del train_student, raw_student, optimizer
+                    gc.collect()
+                    if device.type == "cuda":
+                        torch.cuda.empty_cache()
+        finally:
+            train_ds.close()
+            val_ds.close()
+            del raw_teacher, eval_teacher
+            gc.collect()
+            if device.type == "cuda":
+                torch.cuda.empty_cache()
+
+    results_sorted = sorted(merged_results.values(), key=lambda r: float(r["val_perplexity"]))
     best = results_sorted[0]
-    write_history_csv(results_sorted, out_path / "pilot_tuning.csv", (backup_path / "pilot_tuning.csv") if backup_path else None)
+    write_history_csv(
+        results_sorted,
+        out_path / "pilot_tuning.csv",
+        (backup_path / "pilot_tuning.csv") if backup_path else None,
+    )
 
     summary = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
@@ -1100,7 +1258,7 @@ def run_distillation_pilot(
         "device": str(device),
         "gpu_name": torch.cuda.get_device_name(0) if device.type == "cuda" else None,
         "packages": _get_package_versions(),
-        "compiled": False,
+        "compiled": bool(student_compiled_any or teacher_compiled),
         "seed": seed,
         "seqs_per_step": seqs_per_step,
         "tokens_per_step": tokens_per_step,
@@ -1158,7 +1316,7 @@ def run_distillation_training(
     max_steps = int(distill_cfg["max_steps"])
     temperature = float(distill_cfg["temperature"])
     alpha = float(distill_cfg["alpha"])
-    chunk_tokens = int(distill_cfg.get("chunk_tokens", 256))
+    chunk_tokens = int(distill_cfg.get("chunk_tokens", 1024))
     lr = float(distill_cfg["lr"])
     min_lr = float(distill_cfg["min_lr"])
     warmup_steps = int(distill_cfg["warmup_steps"])

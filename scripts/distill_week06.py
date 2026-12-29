@@ -58,7 +58,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--teacher-repo-id", type=str, default=None, help="Fine-tuned Teacher HF repo ID.")
     parser.add_argument("--teacher-revision", type=str, default=None, help="Pinned Teacher HF commit revision.")
     parser.add_argument("--resume", action="store_true", help="Resume from latest atomic checkpoint (local or Drive).")
-    parser.add_argument("--compile", action="store_true", help="Enable torch.compile on CUDA (Phase 6C only).")
+    parser.add_argument("--compile", action="store_true", help="Enable torch.compile on CUDA (Phase 6B/6C).")
+    parser.add_argument(
+        "--force-rerun-pilot",
+        action="store_true",
+        help="Ignore existing pilot_tuning.json/csv on Drive/local and re-run all pilot candidates.",
+    )
     parser.add_argument("--wandb", action="store_true", help="Enable optional Weights & Biases logging.")
     parser.add_argument("--wandb-project", type=str, default="llm-compression-lab")
     parser.add_argument("--wandb-run-name", type=str, default=None)
@@ -213,8 +218,6 @@ def main() -> None:
         return
 
     if args.mode == "pilot":
-        if args.compile:
-            print("[INFO] Phase 6B (pilot) intentionally disables torch.compile for fast 200-step sweeps.")
         p_cfg = dict(cfg["pilot"])
         if args.micro_batch_size is not None:
             p_cfg["micro_batch_size"] = args.micro_batch_size
@@ -233,6 +236,8 @@ def main() -> None:
             output_dir=output_dir,
             device=device,
             backup_dir=args.drive_backup_dir,
+            compile_model=args.compile,
+            force_rerun=args.force_rerun_pilot,
             use_wandb=args.wandb,
             wandb_project=args.wandb_project,
             hf_token=hf_token,

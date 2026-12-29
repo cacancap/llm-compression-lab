@@ -127,6 +127,75 @@ class TestWeek06Distillation(unittest.TestCase):
         max_grad_diff = (s_chk.grad - s_ref.grad).abs().max().item()
         self.assertLess(max_grad_diff, 1e-5)
 
+    def test_kd_loss_scaled_backward_fp32_and_bf16(self) -> None:
+        """Verify analytical autograd.Function with `(loss / 4).backward()` on fp32 & bf16 across T=1.0, 1.5, 2.0."""
+        torch.manual_seed(321)
+        b, seq_len, vocab = 2, 13, 41
+        targets = torch.randint(0, vocab, (b, seq_len))
+
+        for dtype in (torch.float32, torch.bfloat16):
+            base_s = torch.randn(b, seq_len, vocab, dtype=dtype)
+            base_t = torch.randn(b, seq_len, vocab, dtype=dtype)
+            for temp in (1.0, 1.5, 2.0):
+                for alpha in (0.0, 0.5, 0.7, 1.0):
+                    # Reference computed in fp32 on the exact same quantized bf16/fp32 inputs
+                    s_ref = base_s.float().clone().requires_grad_(True)
+                    t_ref = base_t.float().clone()
+                    ce_ref = F.cross_entropy(s_ref.reshape(-1, vocab), targets.reshape(-1))
+                    kl_ref = (
+                        F.kl_div(
+                            F.log_softmax(s_ref.reshape(-1, vocab) / temp, dim=-1),
+                            F.log_softmax(t_ref.reshape(-1, vocab) / temp, dim=-1),
+                            log_target=True,
+                            reduction="batchmean",
+                        )
+                        * (temp**2)
+                    )
+                    loss_ref = alpha * kl_ref + (1.0 - alpha) * ce_ref
+                    (loss_ref / 4.0).backward()
+
+                    # Analytical chunked autograd.Function under `(loss / 4.0).backward()`
+                    s_fn = base_s.clone().requires_grad_(True)
+                    t_fn = base_t.clone().requires_grad_(True)
+                    loss_fn, parts = compute_distillation_loss(
+                        student_logits=s_fn,
+                        teacher_logits=t_fn,
+                        targets=targets,
+                        temperature=temp,
+                        alpha=alpha,
+                        chunk_tokens=7,
+                    )
+                    (loss_fn / 4.0).backward()
+
+                    self.assertIsNotNone(s_fn.grad)
+                    self.assertIsNone(t_fn.grad)
+                    self.assertEqual(s_fn.grad.dtype, dtype)
+                    self.assertAlmostEqual(parts["total_loss"], loss_ref.item(), places=4)
+                    self.assertAlmostEqual(parts["kl_loss"], kl_ref.item(), places=4)
+                    self.assertAlmostEqual(parts["ce_loss"], ce_ref.item(), places=4)
+
+                    grad_diff = (s_fn.grad.float() - s_ref.grad).abs().max().item()
+                    tol = 1e-5 if dtype == torch.float32 else 5e-4
+                    self.assertLess(
+                        grad_diff,
+                        tol,
+                        f"Gradient mismatch for dtype={dtype}, T={temp}, alpha={alpha}: max_diff={grad_diff}",
+                    )
+
+        # Also verify non-grad path works cleanly without allocating grad buffer
+        with torch.no_grad():
+            loss_ng, parts_ng = compute_distillation_loss(
+                torch.randn(2, 6, 17, dtype=torch.bfloat16),
+                torch.randn(2, 6, 17, dtype=torch.bfloat16),
+                torch.randint(0, 17, (2, 6)),
+                temperature=1.0,
+                alpha=0.5,
+                chunk_tokens=5,
+            )
+            self.assertFalse(loss_ng.requires_grad)
+            self.assertTrue(torch.isfinite(loss_ng).item())
+            self.assertGreaterEqual(parts_ng["ce_loss"], 0.0)
+
     def test_kd_loss_alpha_extremes(self) -> None:
         torch.manual_seed(7)
         s = torch.randn(2, 8, 24, requires_grad=True)
@@ -390,6 +459,108 @@ class TestWeek06Distillation(unittest.TestCase):
             self.assertTrue((drive_dir / "pilot_tuning.csv").exists())
             saved = json.loads((out_dir / "pilot_tuning.json").read_text(encoding="utf-8"))
             self.assertEqual(saved["recommended"]["name"], summary["candidates"][0]["name"])
+
+    def test_pilot_merges_existing_drive_results_without_overwriting(self) -> None:
+        vocab_size, seq_len = 64, 16
+        t_cfg = _tiny_cfg(vocab_size=vocab_size, hidden_size=64, seq_len=seq_len)
+        s_cfg = _tiny_cfg(vocab_size=vocab_size, hidden_size=32, seq_len=seq_len)
+        teacher = MiniQwen3ForCausalLM(t_cfg)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_dir = root / "data"
+            out_dir = root / "out"
+            drive_dir = root / "drive_backup"
+            drive_dir.mkdir(parents=True, exist_ok=True)
+
+            rng = np.random.default_rng(29)
+            write_token_bin([rng.integers(0, vocab_size, size=1024, dtype=np.uint32)], data_dir / "train.bin")
+            write_token_bin([rng.integers(0, vocab_size, size=512, dtype=np.uint32)], data_dir / "val.bin")
+
+            # Seed Drive backup with 3 previously completed candidates (simulating morning L4 run)
+            prior_payload = {
+                "phase": "6B_pilot_tuning",
+                "candidates": [
+                    {
+                        "name": "t1.5_a0.5",
+                        "temperature": 1.5,
+                        "alpha": 0.5,
+                        "steps": 200,
+                        "val_loss": 3.6044,
+                        "val_perplexity": 36.76,
+                        "elapsed_seconds": 3527.9,
+                    },
+                    {
+                        "name": "t2.0_a0.5",
+                        "temperature": 2.0,
+                        "alpha": 0.5,
+                        "steps": 200,
+                        "val_loss": 3.9141,
+                        "val_perplexity": 50.11,
+                        "elapsed_seconds": 3521.6,
+                    },
+                    {
+                        "name": "t2.0_a0.7",
+                        "temperature": 2.0,
+                        "alpha": 0.7,
+                        "steps": 200,
+                        "val_loss": 4.0913,
+                        "val_perplexity": 59.82,
+                        "elapsed_seconds": 3508.0,
+                    },
+                ],
+            }
+            (drive_dir / "pilot_tuning.json").write_text(json.dumps(prior_payload, indent=2), encoding="utf-8")
+
+            pilot_cfg = {
+                "seq_len": seq_len,
+                "micro_batch_size": 2,
+                "grad_accum_steps": 1,
+                "max_steps": 2,
+                "pilot_warmup_steps": 1,
+                "lr": 1e-3,
+                "min_lr": 1e-4,
+                "weight_decay": 0.01,
+                "grad_clip": 1.0,
+                "dtype": "float32",
+                "chunk_tokens": 12,
+                "log_interval": 1,
+                "eval_batches": 2,
+                "seed": 42,
+                "candidates": [
+                    {"name": "t1.0_a0.5", "temperature": 1.0, "alpha": 0.5},
+                    {"name": "t1.5_a0.5", "temperature": 1.5, "alpha": 0.5},
+                    {"name": "t2.0_a0.5", "temperature": 2.0, "alpha": 0.5},
+                    {"name": "t2.0_a0.7", "temperature": 2.0, "alpha": 0.7},
+                ],
+            }
+
+            summary = run_distillation_pilot(
+                model_cfg=s_cfg,
+                pilot_cfg=pilot_cfg,
+                teacher_repo_id="local/tiny-teacher",
+                data_dir=data_dir,
+                output_dir=out_dir,
+                device=torch.device("cpu"),
+                backup_dir=drive_dir,
+                teacher_model=teacher,
+            )
+
+            by_name = {row["name"]: row for row in summary["candidates"]}
+            self.assertEqual(set(by_name.keys()), {"t1.0_a0.5", "t1.5_a0.5", "t2.0_a0.5", "t2.0_a0.7"})
+            # Pre-existing 3 candidates must remain untouched
+            self.assertEqual(by_name["t1.5_a0.5"]["val_perplexity"], 36.76)
+            self.assertEqual(by_name["t2.0_a0.5"]["val_perplexity"], 50.11)
+            self.assertEqual(by_name["t2.0_a0.7"]["val_perplexity"], 59.82)
+            # Newly computed candidate present and sorted
+            self.assertEqual(by_name["t1.0_a0.5"]["steps"], 2)
+            ppls = [float(r["val_perplexity"]) for r in summary["candidates"]]
+            self.assertEqual(ppls, sorted(ppls))
+
+            # Verify Drive CSV has all 4 rows
+            with (drive_dir / "pilot_tuning.csv").open("r", encoding="utf-8") as f:
+                csv_rows = list(csv.DictReader(f))
+            self.assertEqual(len(csv_rows), 4)
 
 
 if __name__ == "__main__":

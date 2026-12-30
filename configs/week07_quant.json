@@ -1,0 +1,71 @@
+{
+  "overview_filename": "week07_quant_overview.json",
+  "base_model": {
+    "repo_id": "cacancap/mini-qwen3-80m-student-distilled-v1",
+    "revision": "b0c78ca9f8a66f2bb166f963ee35f0da8c5a172b",
+    "dtype": "bfloat16"
+  },
+  "paths": {
+    "data_dir": "data/tinystories_qwen3",
+    "work_dir": "models/week07_quant",
+    "output_dir": "outputs/week07/quant"
+  },
+  "calibration": {
+    "source_split": "train",
+    "num_samples": 256,
+    "seq_len": 512,
+    "seed": 42
+  },
+  "methods": {
+    "bnb-int8": {
+      "enabled": true,
+      "algorithm": "bitsandbytes LLM.int8()",
+      "bits": 8,
+      "needs_calibration": false
+    },
+    "bnb-nf4": {
+      "enabled": true,
+      "algorithm": "bitsandbytes NF4 (4-bit double quant)",
+      "bits": 4,
+      "quant_type": "nf4",
+      "double_quant": true,
+      "compute_dtype": "bfloat16",
+      "needs_calibration": false
+    },
+    "gptq-w4": {
+      "enabled": true,
+      "algorithm": "GPTQ W4A16 (group_size=128)",
+      "backend": "llmcompressor",
+      "bits": 4,
+      "group_size": 128,
+      "scheme": "W4A16",
+      "ignore": ["lm_head"],
+      "needs_calibration": true,
+      "hf_repo_suffix": "student-distilled-gptq-w4"
+    },
+    "awq-w4": {
+      "enabled": true,
+      "algorithm": "AWQ W4A16_ASYM (group_size=128)",
+      "backend": "llmcompressor",
+      "bits": 4,
+      "group_size": 128,
+      "scheme": "W4A16_ASYM",
+      "ignore": ["lm_head"],
+      "needs_calibration": true,
+      "hf_repo_suffix": "student-distilled-awq-w4"
+    }
+  },
+  "generation": {
+    "max_new_tokens": 80,
+    "temperature": 0.8,
+    "top_p": 0.9,
+    "seed": 42
+  },
+  "eval_prompts": [
+    "Once upon a time, there was a little girl named Lily who",
+    "One sunny morning, Tom and his small brown dog went to the park and",
+    "Timmy wanted to build a tall tower with his red blocks, but",
+    "In a quiet forest lived a friendly bear who loved to",
+    "Mia found a shiny blue box under her bed. When she opened it,"
+  ]
+}

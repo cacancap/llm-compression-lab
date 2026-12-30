@@ -1,0 +1,146 @@
+{
+  "benchmark_name": "week07_distill_plus_ptq_benchmark",
+  "baseline_name": "base-bf16",
+  "paths": {
+    "data_dir": "data/tinystories_qwen3",
+    "output_dir": "outputs/week07"
+  },
+  "evaluation": {
+    "seq_len": 512,
+    "eval_batch_size": 8,
+    "eval_batches": 50,
+    "seed": 42
+  },
+  "speed": {
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "max_new_tokens": 128,
+    "decode_batch_sizes": [1, 8],
+    "prefill_batch_size": 8,
+    "warmup_runs": 2,
+    "timed_runs": 5
+  },
+  "models": [
+    {
+      "name": "base-bf16",
+      "label": "Base BF16",
+      "group": "base-student",
+      "method_key": "bf16",
+      "bits": 16,
+      "load_mode": "bf16",
+      "repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
+      "revision": "4d54f659cc157e45a4334ca87c5fabba8beb0b37"
+    },
+    {
+      "name": "base-bnb-int8",
+      "label": "Base INT8",
+      "group": "base-student",
+      "method_key": "bnb-int8",
+      "bits": 8,
+      "load_mode": "bnb_int8",
+      "repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
+      "revision": "4d54f659cc157e45a4334ca87c5fabba8beb0b37"
+    },
+    {
+      "name": "base-bnb-nf4",
+      "label": "Base NF4",
+      "group": "base-student",
+      "method_key": "bnb-nf4",
+      "bits": 4,
+      "load_mode": "bnb_nf4",
+      "repo_id": "cacancap/mini-qwen3-80m-student-base-v1",
+      "revision": "4d54f659cc157e45a4334ca87c5fabba8beb0b37"
+    },
+    {
+      "name": "base-gptq-w4",
+      "label": "Base GPTQ W4",
+      "group": "base-student",
+      "method_key": "gptq-w4",
+      "bits": 4,
+      "load_mode": "compressed_tensors",
+      "repo_id": "cacancap/mini-qwen3-80m-student-base-gptq-w4",
+      "revision": "02ff9dc1bf03b7bdfb71d201c40c37a9d6d5aaeb"
+    },
+    {
+      "name": "base-awq-w4",
+      "label": "Base AWQ W4",
+      "group": "base-student",
+      "method_key": "awq-w4",
+      "bits": 4,
+      "load_mode": "compressed_tensors",
+      "repo_id": "cacancap/mini-qwen3-80m-student-base-awq-w4",
+      "revision": "c082093a14bff8479394a235da1fc2099ffc0f82"
+    },
+    {
+      "name": "distilled-bf16",
+      "label": "Distilled BF16",
+      "group": "distilled-student",
+      "method_key": "bf16",
+      "bits": 16,
+      "load_mode": "bf16",
+      "repo_id": "cacancap/mini-qwen3-80m-student-distilled-v1",
+      "revision": "b0c78ca9f8a66f2bb166f963ee35f0da8c5a172b"
+    },
+    {
+      "name": "distilled-bnb-int8",
+      "label": "Distilled INT8",
+      "group": "distilled-student",
+      "method_key": "bnb-int8",
+      "bits": 8,
+      "load_mode": "bnb_int8",
+      "repo_id": "cacancap/mini-qwen3-80m-student-distilled-v1",
+      "revision": "b0c78ca9f8a66f2bb166f963ee35f0da8c5a172b"
+    },
+    {
+      "name": "distilled-bnb-nf4",
+      "label": "Distilled NF4",
+      "group": "distilled-student",
+      "method_key": "bnb-nf4",
+      "bits": 4,
+      "load_mode": "bnb_nf4",
+      "repo_id": "cacancap/mini-qwen3-80m-student-distilled-v1",
+      "revision": "b0c78ca9f8a66f2bb166f963ee35f0da8c5a172b"
+    },
+    {
+      "name": "distilled-gptq-w4",
+      "label": "Distilled GPTQ W4",
+      "group": "distilled-student",
+      "method_key": "gptq-w4",
+      "quant_method_ref": "gptq-w4",
+      "bits": 4,
+      "load_mode": "compressed_tensors",
+      "repo_id": "cacancap/mini-qwen3-80m-student-distilled-gptq-w4",
+      "revision": null
+    },
+    {
+      "name": "distilled-awq-w4",
+      "label": "Distilled AWQ W4",
+      "group": "distilled-student",
+      "method_key": "awq-w4",
+      "quant_method_ref": "awq-w4",
+      "bits": 4,
+      "load_mode": "compressed_tensors",
+      "repo_id": "cacancap/mini-qwen3-80m-student-distilled-awq-w4",
+      "revision": null
+    },
+    {
+      "name": "teacher-ft-bf16",
+      "label": "Teacher FT (BF16)",
+      "group": "teacher-0.6b-ft",
+      "method_key": "bf16",
+      "bits": 16,
+      "load_mode": "bf16",
+      "repo_id": "cacancap/qwen3-0.6b-teacher-tinystories-v1",
+      "revision": "e6fdcef7085d29a7daaeb31d392cc64f6fae6c4a"
+    },
+    {
+      "name": "teacher-ft-nf4",
+      "label": "Teacher FT (NF4)",
+      "group": "teacher-0.6b-ft",
+      "method_key": "bnb-nf4",
+      "bits": 4,
+      "load_mode": "bnb_nf4",
+      "repo_id": "cacancap/qwen3-0.6b-teacher-tinystories-v1",
+      "revision": "e6fdcef7085d29a7daaeb31d392cc64f6fae6c4a"
+    }
+  ]
+}

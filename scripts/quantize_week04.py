@@ -59,7 +59,7 @@ def _resolve_hf_prefix(explicit_prefix: str | None, hf_token: str | None) -> str
     return f"{username}/mini-qwen3-80m"
 
 
-def _write_overview(output_dir: Path) -> dict[str, Any]:
+def _write_overview(output_dir: Path, overview_filename: str = "week04_overview.json") -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     for method in ALL_METHODS:
         p = output_dir / f"{method}_summary.json"
@@ -85,7 +85,7 @@ def _write_overview(output_dir: Path) -> dict[str, Any]:
             }
         )
     overview = {"methods": rows}
-    (output_dir / "week04_overview.json").write_text(
+    (output_dir / overview_filename).write_text(
         json.dumps(overview, indent=2, ensure_ascii=False), encoding="utf-8"
     )
     return overview
@@ -104,7 +104,11 @@ def main() -> None:
     gen_cfg = cfg["generation"]
     hf_token = os.environ.get("HF_TOKEN")
 
-    methods_to_run = ALL_METHODS if args.method == "all" else (args.method,)
+    methods_to_run = (
+        tuple(m for m in ALL_METHODS if cfg["methods"].get(m, {}).get("enabled", True))
+        if args.method == "all"
+        else (args.method,)
+    )
     needs_calib = any(cfg["methods"][m].get("needs_calibration", False) for m in methods_to_run)
 
     calib_data: dict[str, Any] | None = None
@@ -158,8 +162,9 @@ def main() -> None:
             )
         print(json.dumps(summary, indent=2, ensure_ascii=False))
 
-    overview = _write_overview(output_dir)
-    print("\n=== WEEK 04 OVERVIEW ===")
+    overview_filename = str(cfg.get("overview_filename", "week04_overview.json"))
+    overview = _write_overview(output_dir, overview_filename=overview_filename)
+    print(f"\n=== PTQ OVERVIEW ({overview_filename}) ===")
     print(json.dumps(overview, indent=2, ensure_ascii=False))
 
 

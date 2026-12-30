@@ -1,0 +1,62 @@
+{
+  "timestamp_utc": "2026-12-30T14:31:48.317054+00:00",
+  "method": "bnb-int8",
+  "algorithm": "bitsandbytes LLM.int8()",
+  "backend": "bitsandbytes",
+  "bits": 8,
+  "base_model_repo": "cacancap/mini-qwen3-80m-student-distilled-v1",
+  "base_model_revision": "b0c78ca9f8a66f2bb166f963ee35f0da8c5a172b",
+  "calibration": null,
+  "quant_config": {
+    "quant_method": "bitsandbytes",
+    "_load_in_8bit": true,
+    "_load_in_4bit": false,
+    "llm_int8_threshold": 6.0,
+    "llm_int8_skip_modules": null,
+    "llm_int8_enable_fp32_cpu_offload": false,
+    "llm_int8_has_fp16_weight": false,
+    "bnb_4bit_quant_type": "fp4",
+    "bnb_4bit_use_double_quant": false,
+    "bnb_4bit_compute_dtype": "float32",
+    "bnb_4bit_quant_storage": "uint8",
+    "load_in_4bit": false,
+    "load_in_8bit": true
+  },
+  "gpu_name": "NVIDIA L4",
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "safetensors": "0.8.0",
+    "accelerate": "1.16.0",
+    "bitsandbytes": "0.51.0",
+    "llmcompressor": "0.16.0",
+    "compressed-tensors": "0.21.0",
+    "gptqmodel": "NOT INSTALLED",
+    "datasets": "5.0.1"
+  },
+  "footprint": {
+    "in_memory_param_mb": 243.22,
+    "embed_params": 58343424,
+    "linear_layers_total": 71,
+    "transformer_linear_layers": 70,
+    "quantized_modules_detected": 70,
+    "vram_allocated_mb": 243.4,
+    "vram_reserved_mb": 264.0,
+    "disk_dir": null,
+    "safetensors_mb": null,
+    "total_dir_mb": null
+  },
+  "peak_vram_mb": 272.26,
+  "sanity_check": {
+    "probe_logits_shape": [
+      1,
+      13,
+      151936
+    ],
+    "logits_finite": true,
+    "logits_dtype": "torch.float32"
+  },
+  "elapsed_seconds": 20.31,
+  "hf_quant_repo_id": null,
+  "hf_quant_revision": null
+}

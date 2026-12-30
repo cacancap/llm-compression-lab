@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "prompt_tokens": 13,
+    "generated_tokens": 80,
+    "completion": " loved to play outside. One day, she found a small bird stuck in a tree. She tried to get it down, but she couldn't. The bird started to struggle and struggle with the wind. \n\nLily decided to ask her mommy for help. Her mommy was very nice and said, \"Don't worry, we will take care of the bird.\" They took the bird to a quiet",
+    "full_text": "Once upon a time, there was a little girl named Lily who loved to play outside. One day, she found a small bird stuck in a tree. She tried to get it down, but she couldn't. The bird started to struggle and struggle with the wind. \n\nLily decided to ask her mommy for help. Her mommy was very nice and said, \"Don't worry, we will take care of the bird.\" They took the bird to a quiet"
+  },
+  {
+    "id": 2,
+    "prompt": "One sunny morning, Tom and his small brown dog went to the park and",
+    "prompt_tokens": 15,
+    "generated_tokens": 80,
+    "completion": " played together. They were having lots of fun.\n\nThen, Tom saw something very shiny in the grass. He was so excited and he wanted to find out what it was. He went to the grass and looked closely. It was a big, round, yellow ball.\n\nTom picked up the ball and started to play with it. He threw it and chased it around the park. He was having so",
+    "full_text": "One sunny morning, Tom and his small brown dog went to the park and played together. They were having lots of fun.\n\nThen, Tom saw something very shiny in the grass. He was so excited and he wanted to find out what it was. He went to the grass and looked closely. It was a big, round, yellow ball.\n\nTom picked up the ball and started to play with it. He threw it and chased it around the park. He was having so"
+  },
+  {
+    "id": 3,
+    "prompt": "Timmy wanted to build a tall tower with his red blocks, but",
+    "prompt_tokens": 14,
+    "generated_tokens": 80,
+    "completion": " it was too hard for him. He thought and thought, and then he had an idea. He asked his dad for help, and together they built a tall tower that was just right for Timmy to use. \n\nTimmy was so happy that he started to dance around his tower. He felt like he was on top of the world. But then, he noticed that his tower was getting too",
+    "full_text": "Timmy wanted to build a tall tower with his red blocks, but it was too hard for him. He thought and thought, and then he had an idea. He asked his dad for help, and together they built a tall tower that was just right for Timmy to use. \n\nTimmy was so happy that he started to dance around his tower. He felt like he was on top of the world. But then, he noticed that his tower was getting too"
+  },
+  {
+    "id": 4,
+    "prompt": "In a quiet forest lived a friendly bear who loved to",
+    "prompt_tokens": 11,
+    "generated_tokens": 80,
+    "completion": " explore. He would always look around for adventure, but no one knew where he was.\n\nOne day, the bear decided to explore a new part of the forest. As he walked around the forest, he saw a group of birds and animals having a great time. He wanted to join them and try to join them. \n\nThe bear said to them, â€œHey, do you want to",
+    "full_text": "In a quiet forest lived a friendly bear who loved to explore. He would always look around for adventure, but no one knew where he was.\n\nOne day, the bear decided to explore a new part of the forest. As he walked around the forest, he saw a group of birds and animals having a great time. He wanted to join them and try to join them. \n\nThe bear said to them, â€œHey, do you want to"
+  },
+  {
+    "id": 5,
+    "prompt": "Mia found a shiny blue box under her bed. When she opened it,",
+    "prompt_tokens": 16,
+    "generated_tokens": 80,
+    "completion": " she found a tiny, old toy car inside. She was so happy and excited. She played with the car all day long.\n\nLater, Mia's mom came into her room and saw the box. \"What are you doing, Mia?\" she asked. Mia showed her the box and said, \"I found a shiny car inside the box. Do you want to play with it?\" Her mom smiled",
+    "full_text": "Mia found a shiny blue box under her bed. When she opened it, she found a tiny, old toy car inside. She was so happy and excited. She played with the car all day long.\n\nLater, Mia's mom came into her room and saw the box. \"What are you doing, Mia?\" she asked. Mia showed her the box and said, \"I found a shiny car inside the box. Do you want to play with it?\" Her mom smiled"
+  }
+]

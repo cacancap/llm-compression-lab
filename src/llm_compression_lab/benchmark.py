@@ -711,7 +711,15 @@ def render_week07_combined_charts(
     for grp_bars in (b1, b2):
         for bar in grp_bars:
             h = bar.get_height()
-            ax1.text(bar.get_x() + bar.get_width() / 2, h + y_span * 0.025, f"{h:.3f}", ha="center", va="bottom", fontsize=8.0)
+            ax1.text(
+                bar.get_x() + bar.get_width() / 2,
+                h + y_span * 0.014,
+                f"{h:.3f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.9,
+                bbox={"boxstyle": "round,pad=0.10", "fc": "white", "ec": "none", "alpha": 0.72},
+            )
 
     ax1.set_xticks(x)
     ax1.set_xticklabels(m_labels, fontsize=9.5)
@@ -774,7 +782,7 @@ def render_week07_combined_charts(
         x_sp = max(x_max - x_min, 8.0)
         y_sp = max(y_max - y_min, 0.05)
         ax.set_xlim(x_min - x_sp * 0.14, x_max + x_sp * 0.22)
-        ax.set_ylim(y_min - y_sp * 0.18, y_max + y_sp * 0.20)
+        ax.set_ylim(y_min - y_sp * 0.18, y_max + y_sp * 0.34)
         x_mid = 0.5 * (x_min + x_max)
 
         placed: list[tuple[float, float]] = []
@@ -801,7 +809,7 @@ def render_week07_combined_charts(
         ax.set_ylabel("Validation Perplexity (lower is better)")
         ax.set_title(title)
         ax.grid(True, alpha=0.3)
-        ax.legend(loc="upper right", fontsize=8.4, frameon=True)
+        ax.legend(loc="upper center", ncol=3, fontsize=7.9, frameon=True)
 
     _plot_pareto(ax1, "in_memory_param_mb", "In-Memory Parameter Size (MB, lower is better)", "Pareto Frontier: Quality vs. Parameter Memory")
     _plot_pareto(ax2, "avg_vram_gen_b1_mb", "Average Generation VRAM B=1 (MB, lower is better)", "Pareto Frontier: Quality vs. Runtime Avg VRAM")
@@ -865,7 +873,17 @@ def render_week07_combined_charts(
     ax2_r.tick_params(axis="y", labelcolor="#b45309")
     ax2_r.set_ylim(min(l_ppl) * 0.90, max(l_ppl) * 1.12)
     for px_i, py_i in zip(lx, l_ppl):
-        ax2_r.text(px_i, py_i + (max(l_ppl) - min(l_ppl) + 0.2) * 0.06, f"{py_i:.2f}", ha="center", va="bottom", fontsize=8.0, color="#92400e", fontweight="bold")
+        ax2_r.text(
+            px_i,
+            py_i + (max(l_ppl) - min(l_ppl) + 0.2) * 0.06,
+            f"{py_i:.2f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.1,
+            color="#92400e",
+            fontweight="bold",
+            bbox={"boxstyle": "round,pad=0.18", "fc": "white", "ec": "#f59e0b", "lw": 0.7, "alpha": 0.92},
+        )
 
     ax2.set_title("End-to-End Compression: Teacher 0.6B → Distilled 4-bit")
     h1, lb1 = ax2.get_legend_handles_labels()

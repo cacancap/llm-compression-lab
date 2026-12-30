@@ -1,0 +1,5 @@
+name,temperature,alpha,steps,pilot_warmup_steps,tokens_seen,final_train_total_loss,final_train_kl_loss,final_train_ce_loss,val_loss,val_perplexity,elapsed_seconds,avg_tokens_per_sec,compiled
+t1.0_a0.5,1.0,0.5,200,30,13107200,2.69949,2.05894,3.34004,3.39801,29.9045,1785.68,7340.2,False
+t1.5_a0.5,1.5,0.5,200,30,13107200,3.87614,4.21104,3.54125,3.60435,36.7577,3527.9,,
+t2.0_a0.5,2.0,0.5,200,30,13107200,4.84585,5.82018,3.87152,3.91415,50.1067,3521.58,,
+t2.0_a0.7,2.0,0.7,200,30,13107200,5.27181,5.79239,4.05714,4.09129,59.817,3507.96,,

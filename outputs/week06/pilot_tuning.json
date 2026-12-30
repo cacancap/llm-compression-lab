@@ -1,0 +1,86 @@
+{
+  "timestamp_utc": "2026-12-29T05:21:01.628474+00:00",
+  "phase": "6B_pilot_tuning",
+  "teacher_repo_id": "cacancap/qwen3-0.6b-teacher-tinystories-v1",
+  "teacher_revision": "e6fdcef7085d29a7daaeb31d392cc64f6fae6c4a",
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "safetensors": "0.8.0"
+  },
+  "compiled": false,
+  "seed": 42,
+  "seqs_per_step": 128,
+  "tokens_per_step": 65536,
+  "pilot_warmup_steps": 30,
+  "chunk_tokens": 1024,
+  "recommended": {
+    "name": "t1.0_a0.5",
+    "temperature": 1.0,
+    "alpha": 0.5,
+    "val_perplexity": 29.9045
+  },
+  "candidates": [
+    {
+      "name": "t1.0_a0.5",
+      "temperature": 1.0,
+      "alpha": 0.5,
+      "steps": 200,
+      "pilot_warmup_steps": 30,
+      "tokens_seen": 13107200,
+      "final_train_total_loss": 2.69949,
+      "final_train_kl_loss": 2.05894,
+      "final_train_ce_loss": 3.34004,
+      "val_loss": 3.39801,
+      "val_perplexity": 29.9045,
+      "elapsed_seconds": 1785.68,
+      "avg_tokens_per_sec": 7340.2,
+      "compiled": false
+    },
+    {
+      "name": "t1.5_a0.5",
+      "temperature": 1.5,
+      "alpha": 0.5,
+      "steps": 200,
+      "pilot_warmup_steps": 30,
+      "tokens_seen": 13107200,
+      "final_train_total_loss": 3.87614,
+      "final_train_kl_loss": 4.21104,
+      "final_train_ce_loss": 3.54125,
+      "val_loss": 3.60435,
+      "val_perplexity": 36.7577,
+      "elapsed_seconds": 3527.9
+    },
+    {
+      "name": "t2.0_a0.5",
+      "temperature": 2.0,
+      "alpha": 0.5,
+      "steps": 200,
+      "pilot_warmup_steps": 30,
+      "tokens_seen": 13107200,
+      "final_train_total_loss": 4.84585,
+      "final_train_kl_loss": 5.82018,
+      "final_train_ce_loss": 3.87152,
+      "val_loss": 3.91415,
+      "val_perplexity": 50.1067,
+      "elapsed_seconds": 3521.58
+    },
+    {
+      "name": "t2.0_a0.7",
+      "temperature": 2.0,
+      "alpha": 0.7,
+      "steps": 200,
+      "pilot_warmup_steps": 30,
+      "tokens_seen": 13107200,
+      "final_train_total_loss": 5.27181,
+      "final_train_kl_loss": 5.79239,
+      "final_train_ce_loss": 4.05714,
+      "val_loss": 4.09129,
+      "val_perplexity": 59.817,
+      "elapsed_seconds": 3507.96
+    }
+  ],
+  "total_elapsed_seconds": 1844.57
+}

@@ -1,0 +1,41 @@
+{
+  "timestamp_utc": "2026-12-30T06:53:17.958051+00:00",
+  "phase": "6C_distillation",
+  "device": "cuda",
+  "gpu_name": "NVIDIA L4",
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "transformers": "5.24.1",
+    "safetensors": "0.8.0"
+  },
+  "dtype": "bfloat16",
+  "student_compiled": true,
+  "teacher_compiled": true,
+  "teacher_repo_id": "cacancap/qwen3-0.6b-teacher-tinystories-v1",
+  "teacher_revision": "e6fdcef7085d29a7daaeb31d392cc64f6fae6c4a",
+  "teacher_val_perplexity": 3.8941851286140183,
+  "temperature": 1.0,
+  "alpha": 0.5,
+  "chunk_tokens": 1024,
+  "seed": 42,
+  "resumed_from": "/content/drive/MyDrive/llm-compression-lab/week06_distill_backup/last.pt",
+  "best_checkpoint_source": "/content/work/week06_distill/best.pt",
+  "max_steps": 4600,
+  "seqs_per_step": 128,
+  "tokens_per_step": 65536,
+  "tokens_seen": 301465600,
+  "best_val_loss": 1.4637208771705628,
+  "best_val_perplexity": 4.322011319703948,
+  "parameter_counts": {
+    "total_unique_params": 79979648,
+    "embed_params": 58343424,
+    "transformer_body_params": 21636224
+  },
+  "best_hf_dir": "/content/work/week06_distill/best_hf",
+  "hf_repo_id": "cacancap/mini-qwen3-80m-student-distilled-v1",
+  "hf_revision": "b0c78ca9f8a66f2bb166f963ee35f0da8c5a172b",
+  "loss_curve_saved": true,
+  "num_generation_samples": 5,
+  "elapsed_seconds": 3045.75,
+  "peak_vram_mb": 9408.95
+}

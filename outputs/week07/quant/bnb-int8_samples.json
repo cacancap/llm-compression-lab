@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "prompt_tokens": 13,
+    "generated_tokens": 80,
+    "completion": " loved to play outside. One day, she found a small bird stuck in a tree. She tried to get it down, but she couldn't. The bird started to cry and Lily felt very sad.\n\nSuddenly, a kind man came by and saw the bird. He knew how to help Lily. He picked up the bird and put it in a box. The man told Lily that he would take",
+    "full_text": "Once upon a time, there was a little girl named Lily who loved to play outside. One day, she found a small bird stuck in a tree. She tried to get it down, but she couldn't. The bird started to cry and Lily felt very sad.\n\nSuddenly, a kind man came by and saw the bird. He knew how to help Lily. He picked up the bird and put it in a box. The man told Lily that he would take"
+  },
+  {
+    "id": 2,
+    "prompt": "One sunny morning, Tom and his small brown dog went to the park and",
+    "prompt_tokens": 15,
+    "generated_tokens": 76,
+    "completion": " played together. They were having lots of fun.\n\nWhen it was time to go home, Tom asked his friend, \"Did you have fun today?\"\n\nHis friend said, \"Yes! I had lots of fun today.\"\n\nTom smiled and said, \"Let's come back and play again tomorrow!\"\n\nSo, Tom and his dog went home and played until the sun went down.",
+    "full_text": "One sunny morning, Tom and his small brown dog went to the park and played together. They were having lots of fun.\n\nWhen it was time to go home, Tom asked his friend, \"Did you have fun today?\"\n\nHis friend said, \"Yes! I had lots of fun today.\"\n\nTom smiled and said, \"Let's come back and play again tomorrow!\"\n\nSo, Tom and his dog went home and played until the sun went down."
+  },
+  {
+    "id": 3,
+    "prompt": "Timmy wanted to build a tall tower with his red blocks, but",
+    "prompt_tokens": 14,
+    "generated_tokens": 80,
+    "completion": " he didn't have a ruler. He looked around and saw a big chair. He thought, \"Maybe I can use this ladder to build the tower!\" So, he climbed up the ladder and stood on the chair.\n\nAs he climbed higher, he started to feel a little dizzy. He was having so much fun that he didn't want to stop. But then, he accidentally knocked down his tower",
+    "full_text": "Timmy wanted to build a tall tower with his red blocks, but he didn't have a ruler. He looked around and saw a big chair. He thought, \"Maybe I can use this ladder to build the tower!\" So, he climbed up the ladder and stood on the chair.\n\nAs he climbed higher, he started to feel a little dizzy. He was having so much fun that he didn't want to stop. But then, he accidentally knocked down his tower"
+  },
+  {
+    "id": 4,
+    "prompt": "In a quiet forest lived a friendly bear who loved to",
+    "prompt_tokens": 11,
+    "generated_tokens": 80,
+    "completion": " explore. He would always look around for adventure, but one day he noticed a strange noise. He followed the noise and soon he came to a clearing in the woods. He saw a small rabbit, who was hopping around.\n\nThe bear said, \"Hello there, little rabbit. What are you doing here?\"\n\nThe rabbit replied, \"I'm trying to find a place to stay.\"\n\nThe bear smiled",
+    "full_text": "In a quiet forest lived a friendly bear who loved to explore. He would always look around for adventure, but one day he noticed a strange noise. He followed the noise and soon he came to a clearing in the woods. He saw a small rabbit, who was hopping around.\n\nThe bear said, \"Hello there, little rabbit. What are you doing here?\"\n\nThe rabbit replied, \"I'm trying to find a place to stay.\"\n\nThe bear smiled"
+  },
+  {
+    "id": 5,
+    "prompt": "Mia found a shiny blue box under her bed. When she opened it,",
+    "prompt_tokens": 16,
+    "generated_tokens": 54,
+    "completion": " she found a tiny, round jewel inside. Mia was so happy that she ran to show her mom. But when she got home, she realized the jewel was very special. It was a lucky charm from her mom's birthday, and it made her very happy.",
+    "full_text": "Mia found a shiny blue box under her bed. When she opened it, she found a tiny, round jewel inside. Mia was so happy that she ran to show her mom. But when she got home, she realized the jewel was very special. It was a lucky charm from her mom's birthday, and it made her very happy."
+  }
+]

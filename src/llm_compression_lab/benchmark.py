@@ -614,6 +614,290 @@ def render_benchmark_charts(rows: list[dict[str, Any]], output_dir: str | Path) 
     return saved
 
 
+def apply_quant_overview_revisions(
+    config: dict[str, Any],
+    overview_path: str | Path,
+) -> dict[str, Any]:
+    """Return a copy of `config` with `repo_id`/`revision` pinned from a PTQ overview JSON."""
+    path = Path(overview_path)
+    if not path.exists():
+        raise FileNotFoundError(f"Quantization overview file not found: {path}")
+    overview = json.loads(path.read_text(encoding="utf-8"))
+    by_method = {
+        str(row["method"]): row
+        for row in overview.get("methods", [])
+        if isinstance(row, dict) and row.get("method")
+    }
+
+    updated = json.loads(json.dumps(config))
+    for entry in updated.get("models", []):
+        ref = entry.get("quant_method_ref")
+        if not ref or ref not in by_method:
+            continue
+        src = by_method[ref]
+        if src.get("hf_quant_repo_id"):
+            entry["repo_id"] = src["hf_quant_repo_id"]
+        if src.get("hf_quant_revision"):
+            entry["revision"] = src["hf_quant_revision"]
+        print(
+            f"[quant-overview] Pinned {entry['name']} -> {entry['repo_id']} @ {entry.get('revision')}"
+        )
+    return updated
+
+
+def render_week07_combined_charts(
+    rows: list[dict[str, Any]],
+    out_dir: Path,
+) -> dict[str, bool]:
+    """Render 3 factorial Week 7 charts comparing Base vs. Distilled Students (+ Fine-tuned Teacher)."""
+    saved = {
+        "chart_week07_ppl_matrix": False,
+        "chart_week07_pareto": False,
+        "chart_week07_speed_and_teacher": False,
+    }
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        import numpy as np
+    except ImportError:
+        print("[WARN] matplotlib not installed; skipping Week 7 combined PNG charts.")
+        return saved
+
+    base_rows = [r for r in rows if r.get("group") == "base-student"]
+    dist_rows = [r for r in rows if r.get("group") == "distilled-student"]
+    teacher_rows = [r for r in rows if r.get("group") == "teacher-0.6b-ft"]
+    if not base_rows or not dist_rows:
+        return saved
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    method_order = ["bf16", "bnb-int8", "bnb-nf4", "gptq-w4", "awq-w4"]
+    method_display = {
+        "bf16": "BF16",
+        "bnb-int8": "BnB INT8",
+        "bnb-nf4": "BnB NF4",
+        "gptq-w4": "GPTQ W4",
+        "awq-w4": "AWQ W4",
+    }
+
+    base_by_key = {str(r.get("method_key") or r["name"]): r for r in base_rows}
+    dist_by_key = {str(r.get("method_key") or r["name"]): r for r in dist_rows}
+    shared_keys = [k for k in method_order if k in base_by_key and k in dist_by_key]
+    if not shared_keys:
+        shared_keys = [k for k in base_by_key if k in dist_by_key]
+
+    x = np.arange(len(shared_keys))
+    m_labels = [method_display.get(k, k) for k in shared_keys]
+    base_ppls = [float(base_by_key[k]["val_perplexity"]) for k in shared_keys]
+    dist_ppls = [float(dist_by_key[k]["val_perplexity"]) for k in shared_keys]
+    base_bf16_ppl = base_ppls[0]
+    teacher_bf16_ppl = float(teacher_rows[0]["val_perplexity"]) if teacher_rows else None
+
+    # 1. Perplexity Matrix + Quantization Degradation Interaction
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.2))
+    w = 0.36
+    b1 = ax1.bar(x - w / 2, base_ppls, w, label="Base Student (Week 3)", color="#94a3b8", edgecolor="#1e293b", linewidth=0.8)
+    b2 = ax1.bar(x + w / 2, dist_ppls, w, label="Distilled Student (Week 6)", color="#2563eb", edgecolor="#0f172a", linewidth=0.8)
+    ax1.axhline(base_bf16_ppl, color="#475569", linestyle="--", linewidth=1.2, alpha=0.85, label=f"Base BF16 ({base_bf16_ppl:.3f})")
+    if teacher_bf16_ppl is not None:
+        ax1.axhline(teacher_bf16_ppl, color="#dc2626", linestyle="-.", linewidth=1.3, alpha=0.9, label=f"Teacher FT BF16 ({teacher_bf16_ppl:.3f})")
+
+    low_y = min(base_ppls + dist_ppls + ([teacher_bf16_ppl] if teacher_bf16_ppl is not None else []))
+    high_y = max(base_ppls + dist_ppls)
+    y_span = max(high_y - low_y, 0.25)
+    ax1.set_ylim(max(0.0, low_y - y_span * 0.22), high_y + y_span * 0.38)
+
+    for grp_bars in (b1, b2):
+        for bar in grp_bars:
+            h = bar.get_height()
+            ax1.text(
+                bar.get_x() + bar.get_width() / 2,
+                h + y_span * 0.014,
+                f"{h:.3f}",
+                ha="center",
+                va="bottom",
+                fontsize=7.9,
+                bbox={"boxstyle": "round,pad=0.10", "fc": "white", "ec": "none", "alpha": 0.72},
+            )
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(m_labels, fontsize=9.5)
+    ax1.set_ylabel("Validation Perplexity (lower is better)")
+    ax1.set_title("Validation Perplexity: Base vs. Distilled Across Precisions")
+    ax1.grid(axis="y", alpha=0.3)
+    ax1.legend(loc="upper left", fontsize=8.2, ncol=2, frameon=True)
+
+    quant_keys = [k for k in shared_keys if k != "bf16"]
+    if quant_keys:
+        xq = np.arange(len(quant_keys))
+        q_labels = [method_display.get(k, k) for k in quant_keys]
+        base_deg = [float(base_by_key[k]["delta_ppl"]) for k in quant_keys]
+        dist_deg = [float(dist_by_key[k]["delta_ppl"]) for k in quant_keys]
+        qb1 = ax2.bar(xq - w / 2, base_deg, w, label="Base Δ PPL (vs Base BF16)", color="#f97316", edgecolor="#1e293b", linewidth=0.8)
+        qb2 = ax2.bar(xq + w / 2, dist_deg, w, label="Distilled Δ PPL (vs Distilled BF16)", color="#0ea5e9", edgecolor="#0f172a", linewidth=0.8)
+        ax2.axhline(0.0, color="#334155", linewidth=0.9)
+        max_deg = max([abs(v) for v in base_deg + dist_deg] + [0.02])
+        min_deg = min(base_deg + dist_deg + [0.0])
+        ax2.set_ylim(min_deg - max_deg * 0.15, max(base_deg + dist_deg + [0.02]) + max_deg * 0.35)
+        for grp_bars in (qb1, qb2):
+            for bar in grp_bars:
+                h = bar.get_height()
+                va = "bottom" if h >= 0 else "top"
+                dy = max_deg * 0.03 if h >= 0 else -max_deg * 0.03
+                ax2.text(bar.get_x() + bar.get_width() / 2, h + dy, f"{h:+.4f}", ha="center", va=va, fontsize=8.2)
+        ax2.set_xticks(xq)
+        ax2.set_xticklabels(q_labels, fontsize=9.5)
+    ax2.set_ylabel("Quantization Degradation Δ PPL (lower is better)")
+    ax2.set_title("Quantization Sensitivity: Base vs. Distilled Student")
+    ax2.grid(axis="y", alpha=0.3)
+    ax2.legend(loc="upper left", fontsize=8.5, frameon=True)
+
+    fig.tight_layout()
+    fig.savefig(out_dir / "chart_week07_ppl_matrix.png", dpi=150)
+    plt.close(fig)
+    saved["chart_week07_ppl_matrix"] = True
+
+    # 2. Pareto Frontier: PPL vs In-Memory Param MB & PPL vs Avg VRAM Gen B=1 MB
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.4))
+
+    def _plot_pareto(ax, x_key: str, x_label: str, title: str) -> None:
+        all_pts: list[tuple[float, float, str, str]] = []
+        for grp, marker, color, grp_label in (
+            (base_rows, "s", "#ea580c", "Base Student"),
+            (dist_rows, "o", "#2563eb", "Distilled Student"),
+        ):
+            xs = [float(r.get(x_key) or 0.0) for r in grp]
+            ys = [float(r["val_perplexity"]) for r in grp]
+            ax.scatter(xs, ys, s=105, marker=marker, c=color, edgecolors="#0f172a", zorder=4, label=grp_label)
+            for r, px, py in zip(grp, xs, ys):
+                short = method_display.get(str(r.get("method_key")), r["label"])
+                all_pts.append((px, py, short, color))
+
+        ax.axhline(base_bf16_ppl, color="#64748b", linestyle=":", linewidth=1.1, label=f"Base BF16 ({base_bf16_ppl:.3f})")
+        xs_all = [p[0] for p in all_pts]
+        ys_all = [p[1] for p in all_pts]
+        x_min, x_max = min(xs_all), max(xs_all)
+        y_min, y_max = min(ys_all), max(ys_all)
+        x_sp = max(x_max - x_min, 8.0)
+        y_sp = max(y_max - y_min, 0.05)
+        ax.set_xlim(x_min - x_sp * 0.14, x_max + x_sp * 0.22)
+        ax.set_ylim(y_min - y_sp * 0.18, y_max + y_sp * 0.34)
+        x_mid = 0.5 * (x_min + x_max)
+
+        placed: list[tuple[float, float]] = []
+        for px, py, lbl, col in sorted(all_pts, key=lambda item: (item[0], item[1])):
+            ha, ox = ("left", 8) if px <= x_mid else ("right", -8)
+            oy = 0
+            for prev_x, prev_y in placed:
+                if abs(px - prev_x) < x_sp * 0.14 and abs(py - prev_y) < y_sp * 0.10:
+                    oy = 11 if py >= prev_y else -11
+            placed.append((px, py))
+            ax.annotate(
+                lbl,
+                (px, py),
+                textcoords="offset points",
+                xytext=(ox, oy),
+                ha=ha,
+                va="center",
+                fontsize=8.2,
+                color=col,
+                fontweight="bold",
+                bbox={"boxstyle": "round,pad=0.18", "fc": "white", "ec": "none", "alpha": 0.78},
+            )
+        ax.set_xlabel(x_label)
+        ax.set_ylabel("Validation Perplexity (lower is better)")
+        ax.set_title(title)
+        ax.grid(True, alpha=0.3)
+        ax.legend(loc="upper center", ncol=3, fontsize=7.9, frameon=True)
+
+    _plot_pareto(ax1, "in_memory_param_mb", "In-Memory Parameter Size (MB, lower is better)", "Pareto Frontier: Quality vs. Parameter Memory")
+    _plot_pareto(ax2, "avg_vram_gen_b1_mb", "Average Generation VRAM B=1 (MB, lower is better)", "Pareto Frontier: Quality vs. Runtime Avg VRAM")
+
+    fig.tight_layout()
+    fig.savefig(out_dir / "chart_week07_pareto.png", dpi=150)
+    plt.close(fig)
+    saved["chart_week07_pareto"] = True
+
+    # 3. Decode Speed Parity (Base vs Distilled) + End-to-End Compression vs Fine-tuned Teacher
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.2, 5.2))
+    base_b1 = [float(base_by_key[k].get("decode_b1_tok_s") or 0.0) for k in shared_keys]
+    dist_b1 = [float(dist_by_key[k].get("decode_b1_tok_s") or 0.0) for k in shared_keys]
+    sb1 = ax1.bar(x - w / 2, base_b1, w, label="Base Student (Decode B=1)", color="#94a3b8", edgecolor="#1e293b", linewidth=0.8)
+    sb2 = ax1.bar(x + w / 2, dist_b1, w, label="Distilled Student (Decode B=1)", color="#10b981", edgecolor="#0f172a", linewidth=0.8)
+    max_spd = max(base_b1 + dist_b1 + [1.0])
+    for grp_bars in (sb1, sb2):
+        for bar in grp_bars:
+            h = bar.get_height()
+            ax1.text(bar.get_x() + bar.get_width() / 2, h + max_spd * 0.02, f"{h:.1f}", ha="center", va="bottom", fontsize=8.0)
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(m_labels, fontsize=9.5)
+    ax1.set_ylabel("Decode B=1 Throughput (tokens/s, higher is better)")
+    ax1.set_title("Inference Speed Parity: Base vs. Distilled (0% KD Overhead)")
+    ax1.set_ylim(0, max_spd * 1.22)
+    ax1.grid(axis="y", alpha=0.3)
+    ax1.legend(loc="upper right", fontsize=8.5, frameon=True)
+
+    # Right panel: End-to-end compression ladder from Teacher FT -> Distilled 4-bit
+    ladder_candidates = []
+    for r in teacher_rows:
+        ladder_candidates.append(r)
+    for k in ("bf16",):
+        if k in base_by_key:
+            ladder_candidates.append(base_by_key[k])
+    for k in ("bf16", "bnb-nf4", "gptq-w4"):
+        if k in dist_by_key:
+            ladder_candidates.append(dist_by_key[k])
+
+    lx = np.arange(len(ladder_candidates))
+    l_labels = [r["label"] for r in ladder_candidates]
+    l_mem = [float(r.get("in_memory_param_mb") or 0.0) for r in ladder_candidates]
+    l_ppl = [float(r["val_perplexity"]) for r in ladder_candidates]
+    t_mem = l_mem[0] if (teacher_rows and l_mem[0] > 0) else max(l_mem + [1.0])
+
+    l_colors = ["#dc2626" if r.get("group") == "teacher-0.6b-ft" else "#64748b" if r.get("group") == "base-student" else "#2563eb" for r in ladder_candidates]
+    lbars = ax2.bar(lx, l_mem, width=0.52, color=l_colors, edgecolor="#0f172a", linewidth=0.8, alpha=0.88, label="In-Memory Params (MB)")
+    ax2.set_xticks(lx)
+    ax2.set_xticklabels(l_labels, rotation=18, ha="right", fontsize=8.6)
+    ax2.set_ylabel("In-Memory Parameter Size (MB, lower is better)")
+    ax2.set_ylim(0, max(l_mem + [1.0]) * 1.25)
+    ax2.grid(axis="y", alpha=0.3)
+    for i, (bar, m) in enumerate(zip(lbars, l_mem)):
+        ratio = t_mem / max(m, 1e-6)
+        txt = f"{m:.0f} MB" if i == 0 else f"{m:.0f} MB\n({ratio:.1f}x)"
+        ax2.text(bar.get_x() + bar.get_width() / 2, m + max(l_mem) * 0.02, txt, ha="center", va="bottom", fontsize=7.8, fontweight="bold")
+
+    ax2_r = ax2.twinx()
+    ax2_r.plot(lx, l_ppl, color="#f59e0b", marker="D", markersize=6.5, linewidth=2.0, label="Val Perplexity (right axis)")
+    ax2_r.set_ylabel("Validation Perplexity (lower is better)", color="#b45309")
+    ax2_r.tick_params(axis="y", labelcolor="#b45309")
+    ax2_r.set_ylim(min(l_ppl) * 0.90, max(l_ppl) * 1.12)
+    for px_i, py_i in zip(lx, l_ppl):
+        ax2_r.text(
+            px_i,
+            py_i + (max(l_ppl) - min(l_ppl) + 0.2) * 0.06,
+            f"{py_i:.2f}",
+            ha="center",
+            va="bottom",
+            fontsize=8.1,
+            color="#92400e",
+            fontweight="bold",
+            bbox={"boxstyle": "round,pad=0.18", "fc": "white", "ec": "#f59e0b", "lw": 0.7, "alpha": 0.92},
+        )
+
+    ax2.set_title("End-to-End Compression: Teacher 0.6B → Distilled 4-bit")
+    h1, lb1 = ax2.get_legend_handles_labels()
+    h2, lb2 = ax2_r.get_legend_handles_labels()
+    ax2.legend(h1 + h2, lb1 + lb2, loc="upper right", fontsize=8.0, frameon=True)
+
+    fig.tight_layout()
+    fig.savefig(out_dir / "chart_week07_speed_and_teacher.png", dpi=150)
+    plt.close(fig)
+    saved["chart_week07_speed_and_teacher"] = True
+
+    return saved
+
+
 def run_benchmark_suite(
     config: dict[str, Any],
     val_bin_path: str | Path,
@@ -693,12 +977,14 @@ def run_benchmark_suite(
                 "name": name,
                 "label": entry["label"],
                 "group": group,
+                "method_key": entry.get("method_key"),
                 "bits": int(entry["bits"]),
                 "load_mode": entry["load_mode"],
                 "embed_dtype": load_meta["embed_dtype_actual"],
                 "val_loss": round(ppl_metrics["val_loss"], 5),
                 "val_perplexity": round(ppl_metrics["val_perplexity"], 4),
                 "delta_ppl": 0.0,
+                "delta_vs_base_bf16": 0.0,
                 "val_tokens": int(ppl_metrics["val_tokens_evaluated"]),
                 "disk_safetensors_mb": fp.get("safetensors_mb"),
                 "in_memory_param_mb": fp.get("in_memory_param_mb"),
@@ -734,16 +1020,26 @@ def run_benchmark_suite(
             del model
             _cleanup_cuda()
 
-    # Compute delta_ppl relative to each group's first (BF16) baseline row
+    # Compute intra-group delta_ppl AND global delta_vs_base_bf16
     group_baselines: dict[str, float] = {}
+    baseline_name = config.get("baseline_name", "base-bf16")
+    global_base_ppl = next(
+        (r["val_perplexity"] for r in summary_rows if r["name"] == baseline_name),
+        summary_rows[0]["val_perplexity"] if summary_rows else 0.0,
+    )
     for row in summary_rows:
         g = row["group"]
         if g not in group_baselines:
             group_baselines[g] = row["val_perplexity"]
         row["delta_ppl"] = round(row["val_perplexity"] - group_baselines[g], 4)
+        row["delta_vs_base_bf16"] = round(row["val_perplexity"] - global_base_ppl, 4)
 
     write_benchmark_csv(summary_rows, out_dir / "benchmark_summary.csv")
-    charts_saved = render_benchmark_charts(summary_rows, out_dir)
+    groups_present = {r["group"] for r in summary_rows}
+    if {"base-student", "distilled-student"}.issubset(groups_present):
+        charts_saved = render_week07_combined_charts(summary_rows, out_dir)
+    else:
+        charts_saved = render_benchmark_charts(summary_rows, out_dir)
 
     full_report = {
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),

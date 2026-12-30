@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "prompt_tokens": 13,
+    "generated_tokens": 80,
+    "completion": " loved to play outside. One day, she found a small bird stuck in a tree. She tried to get it down, but she couldn't. The bird started to cry and Lily felt very sad.\n\nSuddenly, a kind man came by and saw the bird. He knew what to do. He picked up the bird and took it back to its nest. The bird was so happy and chirped",
+    "full_text": "Once upon a time, there was a little girl named Lily who loved to play outside. One day, she found a small bird stuck in a tree. She tried to get it down, but she couldn't. The bird started to cry and Lily felt very sad.\n\nSuddenly, a kind man came by and saw the bird. He knew what to do. He picked up the bird and took it back to its nest. The bird was so happy and chirped"
+  },
+  {
+    "id": 2,
+    "prompt": "One sunny morning, Tom and his small brown dog went to the park and",
+    "prompt_tokens": 15,
+    "generated_tokens": 80,
+    "completion": " played in the sand. They had a lot of fun in the sun, and they laughed and ran around, having a great time.\n\nAs the sun went down, Tom and his small dog went home. They were tired from playing so much, but they were happy. They knew they would always have fun at the park, even when it was cold. And they knew that tomorrow they would go to",
+    "full_text": "One sunny morning, Tom and his small brown dog went to the park and played in the sand. They had a lot of fun in the sun, and they laughed and ran around, having a great time.\n\nAs the sun went down, Tom and his small dog went home. They were tired from playing so much, but they were happy. They knew they would always have fun at the park, even when it was cold. And they knew that tomorrow they would go to"
+  },
+  {
+    "id": 3,
+    "prompt": "Timmy wanted to build a tall tower with his red blocks, but",
+    "prompt_tokens": 14,
+    "generated_tokens": 80,
+    "completion": " he didn't have a ruler. He looked around and saw a big chair. He thought, \"Maybe I can use this ladder to build the tower!\" So, he climbed up the ladder and stood on the chair.\n\nAs he climbed higher, he looked down at the tower and felt proud of his work. But then, he heard a loud noise. It was his mom calling him for dinner.",
+    "full_text": "Timmy wanted to build a tall tower with his red blocks, but he didn't have a ruler. He looked around and saw a big chair. He thought, \"Maybe I can use this ladder to build the tower!\" So, he climbed up the ladder and stood on the chair.\n\nAs he climbed higher, he looked down at the tower and felt proud of his work. But then, he heard a loud noise. It was his mom calling him for dinner."
+  },
+  {
+    "id": 4,
+    "prompt": "In a quiet forest lived a friendly bear who loved to",
+    "prompt_tokens": 11,
+    "generated_tokens": 80,
+    "completion": " read. He would read all sorts of books, from the books he read to the animals that lived there.\n\nOne day, the bear saw a little girl sitting on a bench. He asked the girl, \"What are you doing?\" The girl replied, \"I am reading a book.\" The bear thought it was a fun thing to do and he asked the girl if he could read a book too",
+    "full_text": "In a quiet forest lived a friendly bear who loved to read. He would read all sorts of books, from the books he read to the animals that lived there.\n\nOne day, the bear saw a little girl sitting on a bench. He asked the girl, \"What are you doing?\" The girl replied, \"I am reading a book.\" The bear thought it was a fun thing to do and he asked the girl if he could read a book too"
+  },
+  {
+    "id": 5,
+    "prompt": "Mia found a shiny blue box under her bed. When she opened it,",
+    "prompt_tokens": 16,
+    "generated_tokens": 59,
+    "completion": " she found a tiny, round jewel. She was so happy! She took the jewel outside to show her friends. They all said it was the most beautiful jewel they had ever seen. They all loved it. From that day on, Mia and her friends always looked for pretty jewelry together.",
+    "full_text": "Mia found a shiny blue box under her bed. When she opened it, she found a tiny, round jewel. She was so happy! She took the jewel outside to show her friends. They all said it was the most beautiful jewel they had ever seen. They all loved it. From that day on, Mia and her friends always looked for pretty jewelry together."
+  }
+]

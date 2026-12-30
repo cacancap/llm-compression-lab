@@ -1,11 +1,13 @@
 """Reusable components for quantization and distillation experiments."""
 
 from .benchmark import (
+    apply_quant_overview_revisions,
     load_benchmark_model,
     measure_generation_speed,
     measure_perplexity,
     measure_prefill_speed,
     render_benchmark_charts,
+    render_week07_combined_charts,
     run_benchmark_suite,
     summarize_timing_runs,
     write_benchmark_csv,
@@ -90,6 +92,7 @@ __all__ = [
     "MiniRMSNorm",
     "MiniRotaryEmbedding",
     "Qwen3StudentConfig",
+    "apply_quant_overview_revisions",
     "apply_rotary_pos_emb",
     "assert_teacher_frozen",
     "atomic_copy_file",
@@ -126,6 +129,7 @@ __all__ = [
     "quantize_bnb",
     "quantize_with_llmcompressor",
     "render_benchmark_charts",
+    "render_week07_combined_charts",
     "repeat_kv",
     "rotate_half",
     "run_benchmark_suite",

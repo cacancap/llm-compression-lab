@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "prompt": "Once upon a time, there was a little girl named Lily who",
+    "prompt_tokens": 13,
+    "generated_tokens": 80,
+    "completion": " loved to play outside. One day, she found a small rock and picked it up. She put the rock in her pocket and went to play with her friends.\n\nAs they were playing, Lily's friend Tommy said, \"Lily, can I have this rock?\" \n\nLily replied, \"No, I found it in my pocket. It's mine!\" \n\nTommy got upset and said",
+    "full_text": "Once upon a time, there was a little girl named Lily who loved to play outside. One day, she found a small rock and picked it up. She put the rock in her pocket and went to play with her friends.\n\nAs they were playing, Lily's friend Tommy said, \"Lily, can I have this rock?\" \n\nLily replied, \"No, I found it in my pocket. It's mine!\" \n\nTommy got upset and said"
+  },
+  {
+    "id": 2,
+    "prompt": "One sunny morning, Tom and his small brown dog went to the park and",
+    "prompt_tokens": 15,
+    "generated_tokens": 80,
+    "completion": " played together. They were having lots of fun.\n\nWhen it was time to go home, Tom asked his friend, \"Did you have a great day at the park?\" His friend nodded and said, \"Yes, I had lots of fun. We went to the park and played all day!\"\n\nTom was so happy to see his friend and his big brown dog friend. They hugged and went home together",
+    "full_text": "One sunny morning, Tom and his small brown dog went to the park and played together. They were having lots of fun.\n\nWhen it was time to go home, Tom asked his friend, \"Did you have a great day at the park?\" His friend nodded and said, \"Yes, I had lots of fun. We went to the park and played all day!\"\n\nTom was so happy to see his friend and his big brown dog friend. They hugged and went home together"
+  },
+  {
+    "id": 3,
+    "prompt": "Timmy wanted to build a tall tower with his red blocks, but",
+    "prompt_tokens": 14,
+    "generated_tokens": 80,
+    "completion": " he didn't have a ruler. He looked around his room and found a long stick. He used the stick to measure the blocks and then put the blocks together. He was so proud of his tower, but he felt a little sad because he wanted to do something special with his blocks.\n\nSuddenly, Timmy heard his mom calling him for lunch. He ran to the kitchen and saw his mom was",
+    "full_text": "Timmy wanted to build a tall tower with his red blocks, but he didn't have a ruler. He looked around his room and found a long stick. He used the stick to measure the blocks and then put the blocks together. He was so proud of his tower, but he felt a little sad because he wanted to do something special with his blocks.\n\nSuddenly, Timmy heard his mom calling him for lunch. He ran to the kitchen and saw his mom was"
+  },
+  {
+    "id": 4,
+    "prompt": "In a quiet forest lived a friendly bear who loved to",
+    "prompt_tokens": 11,
+    "generated_tokens": 80,
+    "completion": " read. He would read lots of books and learn lots of new things.\n\nOne day, the bear found a mysterious book. He read the book and it made him very happy. He read the book about a magical forest.\n\nThe bear was so excited to read the book that he decided to read it every day. He read it to himself and he learned many new things.\n\nThe bear and the book",
+    "full_text": "In a quiet forest lived a friendly bear who loved to read. He would read lots of books and learn lots of new things.\n\nOne day, the bear found a mysterious book. He read the book and it made him very happy. He read the book about a magical forest.\n\nThe bear was so excited to read the book that he decided to read it every day. He read it to himself and he learned many new things.\n\nThe bear and the book"
+  },
+  {
+    "id": 5,
+    "prompt": "Mia found a shiny blue box under her bed. When she opened it,",
+    "prompt_tokens": 16,
+    "generated_tokens": 69,
+    "completion": " she found a tiny, round toy. It was so pretty! She took the toy outside to show her friends. They all said it was the most amazing toy they had ever seen. Mia was very proud of her new toy and showed it to her mom and dad. They all said it was the most wonderful toy they had ever seen!",
+    "full_text": "Mia found a shiny blue box under her bed. When she opened it, she found a tiny, round toy. It was so pretty! She took the toy outside to show her friends. They all said it was the most amazing toy they had ever seen. Mia was very proud of her new toy and showed it to her mom and dad. They all said it was the most wonderful toy they had ever seen!"
+  }
+]

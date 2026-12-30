@@ -1,0 +1,78 @@
+% !TEX root = ../main.tex
+\section{Thảo luận, hạn chế khách quan và kết luận}
+
+\subsection{Hạn chế khách quan từ số đo thực nghiệm}
+
+Tuân thủ nguyên tắc báo cáo khoa học trung thực, đồ án ghi nhận 5 giới hạn thực tế chưa được giải quyết triệt để trong phạm vi Project I:
+\begin{enumerate}
+\item \textbf{Nút thắt 73\% dung lượng từ bảng Embedding:} Do giữ nguyên từ vựng đa ngữ \code{151.936} token của Qwen3 ở 16-bit (\code{111,28 MB}), toàn bộ các kỹ thuật lượng tử hóa 4-bit cho thân Linear chỉ giảm tổng tham số \code{Mini-Qwen3} được \code{$-$20,1\%}.
+\item \textbf{Giới hạn PyTorch eager đối với tốc độ và VRAM của 4-bit:} Chưa triển khai qua inference engine có kernel giải nén hợp nhất (\textit{fused W4A16 GEMM} như \code{Marlin/vLLM} hoặc \code{llama.cpp/GGUF}), dẫn đến tốc độ Decode 4-bit trên 80M vẫn chậm hơn \code{BF16} (47--52 vs 72 tok/s) và \code{compressed-tensors} phát sinh +34,5 MB bộ nhớ đệm tạm.
+\item \textbf{Phạm vi miền dữ liệu và lỗi suy luận của mô hình nhỏ:} Huấn luyện trên \code{TinyStories} chỉ kiểm chứng năng lực ngôn ngữ tiếng Anh đơn giản. Khảo sát định tính 5 mẫu sinh ở Tuần 6--7 cho thấy dù hết lỗi lặp cụm ở một số mẫu và biết chủ động kết câu bằng \code{<eos>}, thân Transformer \code{21,64M} vẫn còn rải rác lỗi lệch đối tượng (\textit{entity drift}) và câu nối logic chưa chặt.
+\item \textbf{Chi phí huấn luyện online KD cao ($\sim$5,7$\times$):} Dù đã tối ưu \code{\_ChunkedDistillationLossFn} + \code{torch.compile}, chưng cất trực tuyến vẫn cần $\sim$10,5 giờ trên L4 (so với 1,9 giờ huấn luyện chuẩn Tuần 3) do phải tính forward Teacher \code{596M} và xác suất trên \code{151.936} từ ở mỗi bước.
+\item \textbf{Thước đo đánh giá:} Bài benchmark định lượng tập trung vào Perplexity trên \code{204.800} token \code{val.bin} và hiệu năng phần cứng; chưa mở rộng sang các bộ chuẩn suy luận đa nhiệm như \code{WikiText-2}, \code{HellaSwag} hay \code{ARC-Easy}.
+\end{enumerate}
+
+\subsection{Kết luận tổng hợp Đồ án I}
+
+Đồ án đã hoàn thành đầy đủ lộ trình 8 tuần với hệ thống mã nguồn tái lập sạch (\code{37/37 unit tests}), 7 mô hình đóng băng có \code{commit SHA} và chuỗi bằng chứng thực nghiệm trả lời trọn vẹn 4 câu hỏi nghiên cứu:
+\begin{itemize}
+\item Tự cài đặt chính xác \code{Mini-Qwen3} (\code{max\_abs\_diff = 0,0}) và xác lập bài toán thực nghiệm cân bằng 1-đối-1 giữa huấn luyện chuẩn và chưng cất tri thức.
+\item Làm rõ bản chất đánh đổi của 4 thuật toán PTQ cùng \textbf{hiệu ứng quy mô} giữa \code{80M} và \code{0,6B}, đặc biệt phân tách rạch ròi giữa dung lượng đĩa, \code{Loaded VRAM} và \code{Avg VRAM} thực chạy.
+\item Chứng minh \textbf{Soft-Label KD} với nhiệt độ tối ưu $T=1{,}0, \alpha=0{,}5$ cải thiện bền vững mọi mốc đánh giá ($-$0,110 PPL, tiết kiệm 21,7\% token huấn luyện, 0\% overhead suy luận) nhờ tối ưu \code{autograd.Function} giải tích trên GPU L4.
+\item Khẳng định \textbf{Distillation + 4-bit PTQ} dịch chuyển toàn bộ đường biên Pareto vượt mốc \code{Base BF16} chưa nén (đạt nén \textbf{8,7$\times$--9,3$\times$} và tăng tốc \textbf{2,0$\times$--2,8$\times$} so với Teacher), đồng thời chỉ rõ tương tác mang tính cộng tính trực giao và đưa ra khuyến nghị lựa chọn khách quan cho từng kịch bản triển khai.
+\end{itemize}
+
+\section{Đề cương nghiên cứu tiếp theo cho Đồ án chuyên ngành}
+\label{sec:proposal}
+
+Xuất phát trực tiếp từ 5 hạn chế định lượng phát hiện trong Project I, đề cương dưới đây phác thảo hướng nghiên cứu chuyên sâu cho học phần \textbf{Đồ án chuyên ngành}.
+
+\subsection{Tên đề tài đề xuất và động lực khoa học}
+
+\NoteBox{\textbf{Tên đề tài dự kiến:} \textit{Lượng tử hóa đồng thiết kế cùng Chưng cất tri thức và Nén tầng Embedding cho Mô hình Ngôn ngữ Nhỏ (\textbf{Quantization-Aware Distillation \& Embedding Compression for Small Qwen3 Models})}.}
+
+\textbf{Động lực trực tiếp từ Project I:} (1) Ở Tuần 7, lượng tử hóa hậu kỳ 4-bit trên mô hình đã chưng cất vẫn làm mất +0,052 đến +0,075 PPL và hơi nhạy hơn mô hình gốc; (2) Ở Tuần 5 \& 7, tầng Embedding 16-bit chiếm tới \textbf{73\%} dung lượng mô hình nhỏ, chặn trần tỉ lệ nén; và (3) PyTorch eager chưa phản ánh được tốc độ thực tế của các kernel 4-bit hợp nhất khi triển khai sản phẩm.
+
+\subsection{Ba câu hỏi nghiên cứu cụ thể}
+
+\begin{enumerate}
+\item \textbf{RQ1 (Quantization-Aware Distillation -- QAD):} Thay vì áp PTQ hậu kỳ sau khi chưng cất xong, việc chèn \textit{fake-quantization} W4A16 (Straight-Through Estimator) vào chính quá trình chưng cất tri thức (QAD) có triệt tiêu được độ suy giảm +0,052 đến +0,075 PPL của \code{Distilled + GPTQ/NF4} để tiến sát mốc \code{Distilled BF16} (4,3218) hay không?
+\item \textbf{RQ2 (Phá vỡ nút thắt 73\% Embedding):} Trên mô hình nhỏ dùng bộ từ vựng lớn ($V = 151{,}936$), giữa ba phương pháp \textbf{(a) Cắt tỉa từ vựng theo miền (Vocabulary Pruning)}, \textbf{(b) Phân rã hạng thấp $E \approx U V^\top$ (Low-Rank Factorization)}, và \textbf{(c) Lượng tử hóa tầng Embedding 8-bit/4-bit}, phương pháp nào cắt giảm tổng dung lượng từ 122 MB xuống dưới 55--65 MB ($\ge 50\%$ tổng mô hình) với mức đánh đổi Perplexity thấp nhất?
+\item \textbf{RQ3 (Tổng quát hóa đa miền \& Engine thực chiến):} Khi mở rộng quy mô Student lên 150M--350M (Teacher \code{Qwen3-1.7B}) trên dữ liệu tổng quát (\code{FineWeb-Edu} / \code{WikiText-2}) và triển khai bằng \textbf{\code{vLLM (Marlin W4A16)}} cùng \textbf{\code{llama.cpp (GGUF Q4\_K\_M)}}, hiệu quả nén, tốc độ sinh thực tế (\code{TTFT}, \code{Decode tok/s}) và độ chính xác zero-shot (\code{HellaSwag}, \code{ARC-Easy}) cải thiện như thế nào so với PyTorch eager?
+\end{enumerate}
+
+\subsection{Baselines, ma trận thí nghiệm và tiêu chí đánh giá}
+
+\begin{itemize}
+\item \textbf{Baselines kế thừa trực tiếp từ Project I:} \code{student-base-v1} (\code{4,4318}), \code{student-distilled-v1} (\code{4,3218}), \code{distilled-gptq-w4} (\code{4,3735}), \code{distilled-bnb-nf4} (\code{4,3900}) và \code{Teacher FT BF16/NF4}.
+\item \textbf{Ma trận thí nghiệm chính:}
+  \begin{enumerate}
+  \item \textit{Nhóm A (QAD vs KD+PTQ):} So sánh cùng ngân sách huấn luyện trên \code{Mini-Qwen3 80M}: \code{KD + GPTQ W4} (baseline Tuần 7) vs \code{QAD (W4A16)} vs \code{KD + QAT fine-tuning nhẹ (10\% bước cuối)}.
+  \item \textit{Nhóm B (Nén Embedding):} Áp dụng 3 kỹ thuật nén Embedding độc lập và kết hợp lên \code{Distilled GPTQ W4} / \code{QAD W4}, đo đường cong Pareto \textit{Tổng dung lượng đĩa/VRAM} vs \textit{Val PPL}.
+  \item \textit{Nhóm C (Mở rộng \& Triển khai engine):} Thử nghiệm trên 150M--350M (dữ liệu \code{FineWeb-Edu} mẫu 1B token) và so sánh suy luận trực tiếp giữa \code{PyTorch eager}, \code{vLLM Marlin} (GPU L4/RTX 4060) và \code{llama.cpp GGUF} (CPU/GPU).
+  \end{enumerate}
+\item \textbf{Bộ tiêu chí đánh giá:} Chất lượng (\code{Val PPL} trên \code{TinyStories}/\code{WikiText-2}; độ chính xác zero-shot qua \code{lm-evaluation-harness}: \code{HellaSwag}, \code{ARC-Easy}, \code{PIQA}); Hiệu năng (\code{TTFT ms}, \code{Decode tok/s} ở $B=1, 8, 32$, \code{Disk MB}, \code{Loaded/Avg/Peak VRAM}).
+\end{itemize}
+
+\subsection{Dự toán nguồn lực và kế hoạch thực hiện (12 -- 14 tuần)}
+
+Đề cương được thiết kế khả thi trên hạ tầng sinh viên hiện có: máy cục bộ (\code{RTX 4060 Laptop 8 GB} cho phát triển, kiểm thử và đo \code{llama.cpp}/\code{vLLM} ở quy mô nhỏ) kết hợp \textbf{Google Colab Pro} (\code{NVIDIA L4 22 GB} / \code{A100} khi sẵn có, dự toán $\sim$180--250 compute units cho toàn kỳ; áp dụng \textit{offline top-$k$ teacher logits caching} để cắt giảm 3--4$\times$ thời gian chưng cất so với online KD của Project I).
+
+\begin{table}[H]
+\centering
+\caption{Lộ trình dự kiến 14 tuần cho Đồ án chuyên ngành}
+\label{tab:dacn_schedule}
+\footnotesize
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{C{2.0cm} L{4.2cm} L{8.5cm}}
+\toprule
+\textbf{Giai đoạn} & \textbf{Trọng tâm công việc} & \textbf{Sản phẩm đầu ra kiểm chứng được} \\
+\midrule
+Tuần 1 -- 3 & Khảo sát QAD/Embedding \& tối ưu top-$k$ logit cache & Thiết kế kỹ thuật + script cache top-$k$ logits giảm $>3\times$ chi phí KD. \\
+Tuần 4 -- 6 & Thực nghiệm Nhóm A: QAD vs KD+QAT nhẹ vs KD+PTQ & Bảng \& biểu đồ đối chứng trả lời RQ1 trên \code{Mini-Qwen3 80M}. \\
+Tuần 7 -- 9 & Thực nghiệm Nhóm B: Nén tầng Embedding (3 phương pháp) & Bản nén tổng $<65\text{ MB}$ kèm đường biên Pareto trả lời RQ2. \\
+Tuần 10 -- 12 & Thực nghiệm Nhóm C: Mở rộng đa miền \& benchmark \code{vLLM/GGUF} & Kết quả \code{lm-eval-harness} + tốc độ \code{TTFT/Decode} trả lời RQ3. \\
+Tuần 13 -- 14 & Tổng hợp, hoàn thiện mã nguồn \& bảo vệ Đồ án chuyên ngành & Báo cáo cuối kỳ, demo suy luận thời gian thực và kho tái lập hoàn chỉnh. \\
+\bottomrule
+\end{tabular}
+\end{table}

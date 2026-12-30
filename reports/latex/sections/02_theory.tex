@@ -1,0 +1,45 @@
+% !TEX root = ../main.tex
+\section{Cơ sở lý thuyết}
+
+Mục này tóm lược cô đọng các nền tảng toán học được cài đặt trực tiếp trong mã nguồn dự án (\code{src/llm\_compression\_lab/}), bám sát các công trình gốc về Transformer, Quantization và Knowledge Distillation.
+
+\subsection{Kiến trúc Transformer hiện đại chuẩn \code{Qwen3ForCausalLM}}
+
+Khác với kiến trúc GPT-2 cổ điển (dùng LayerNorm, học vị trí tuyệt đối và MHA), kiến trúc \code{Qwen3ForCausalLM} kế thừa từ Transformer Decoder-only \cite{vaswani2017attention} tích hợp năm cải tiến chuẩn công nghiệp giúp huấn luyện ổn định và suy luận hiệu quả \cite{qwen3tech}:
+
+\begin{itemize}
+\item \textbf{Pre-Norm bằng RMSNorm:} Chuẩn hóa đầu vào mỗi khối con theo căn bậc hai trung bình bình phương mà không trừ trung bình, giảm chi phí tính toán:
+\[
+\mathrm{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{D}\sum_{j=1}^{D} x_j^2 + \varepsilon}} \odot \gamma, \qquad \varepsilon = 10^{-6}.
+\]
+\item \textbf{Grouped-Query Attention (GQA) với RoPE và QK-Norm:} Chia $H_q$ đầu truy vấn (Query) dùng chung $H_{kv}$ cặp khóa--giá trị (Key/Value, tỉ lệ $H_q / H_{kv} = 3$), giảm $3\times$ kích thước KV-Cache khi sinh token. Đặc trưng nổi bật của Qwen3 là áp dụng \textbf{RMSNorm độc lập lên từng đầu $Q$ và $K$} (\code{q\_norm}, \code{k\_norm}) trước khi xoay vị trí tương đối \textbf{RoPE} ($\theta = 10^6$), giúp ngăn bùng nổ giá trị attention logit trong quá trình huấn luyện.
+\item \textbf{Causal Self-Attention:} Sử dụng mặt nạ tam giác trên $-\infty$ (qua cơ chế SDPA với \code{is\_causal=True}) bảo đảm vị trí $t$ chỉ truy cập các token $j \le t$.
+\item \textbf{SwiGLU MLP và Weight Tying:} Khối truyền thẳng dùng cơ chế cổng phi tuyến $\mathrm{MLP}(x) = W_{\text{down}}\big(\mathrm{SiLU}(W_{\text{gate}} x) \odot (W_{\text{up}} x)\big)$ không bias. Tầng chiếu đầu ra \code{lm\_head} chia sẻ chung ma trận trọng số với \code{embed\_tokens} (\code{tie\_word\_embeddings=True}), giúp tránh nhân đôi $58{,}34\text{M}$ tham số trên bộ từ vựng lớn.
+\end{itemize}
+
+\subsection{Post-Training Quantization (PTQ)}
+
+Lượng tử hóa ánh xạ ma trận trọng số dấu phẩy động $W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ sang tập rời rạc $b$-bit với bước lượng tử hóa (\textit{scale}) $s$ và điểm không (\textit{zero-point}) $z$ theo từng nhóm $g$ phần tử (\textit{group-wise}, trong đồ án cố định $g = 128$) \cite{jacob2018quantization}:
+\[
+\widehat{W} = s \cdot \left(\mathrm{clamp}\!\left(\left\lfloor \frac{W}{s} \right\rceil + z,\; 0,\; 2^b - 1\right) - z\right).
+\]
+Đồ án thực nghiệm đối chứng 4 thuật toán đại diện cho 3 triết lý thiết kế khác nhau:
+\begin{enumerate}
+\item \textbf{\code{LLM.int8()} (8-bit, không calibration) \cite{dettmers2022int8}:} Phân tách động các chiều kích hoạt ngoại lai (\textit{outlier features}) tính ở 16-bit và nhân ma trận phần lớn trọng số còn lại ở INT8, hầu như không mất mát chất lượng nhưng chịu chi phí tách/gộp ngoại lai.
+\item \textbf{\code{NF4} với Double Quantization (4-bit, không calibration) \cite{dettmers2023qlora}:} Sử dụng 16 mức lượng tử hóa phi tuyến theo phân vị phân phối chuẩn $\mathcal{N}(0,1)$ (tối ưu về mặt thông tin cho trọng số mạng nơ-ron), đồng thời lượng tử hóa cấp hai chính các hằng số scale để tiết kiệm thêm bộ nhớ thực chạy.
+\item \textbf{\code{GPTQ} W4A16 ($g=128$, có calibration) \cite{frantar2022gptq}:} Xem lượng tử hóa theo tầng là bài toán tối ưu bậc hai $\min_{\widehat{W}} \| W X - \widehat{W} X \|_2^2$ trên tập dữ liệu hiệu chuẩn $X$. Thuật toán dùng nghịch đảo ma trận Hessian $H^{-1} = (2 X X^\top + \lambda I)^{-1}$ (phân rã Cholesky) để cập nhật bù sai số lên các cột trọng số chưa nén còn lại sau mỗi bước làm tròn.
+\item \textbf{\code{AWQ} W4A16\_ASYM ($g=128$, có calibration) \cite{lin2023awq}:} Dựa trên quan sát chỉ $\sim 1\%$ kênh trọng số tương ứng với kích hoạt lớn là trọng yếu, AWQ tìm hệ số khuếch đại theo kênh $s_j$ sao cho $(W \cdot \mathrm{diag}(s))(\mathrm{diag}(s)^{-1} X)$ bảo vệ các kênh trọng yếu trước sai số làm tròn 4-bit mà không cần phân tách phần cứng như \code{LLM.int8()}.
+\end{enumerate}
+
+\subsection{Soft-Label Knowledge Distillation}
+
+Theo khung lý thuyết của Hinton và cộng sự \cite{hinton2015distilling}, với chuỗi đầu vào $x$ và nhãn kế tiếp $y$ trên $N = B \times L$ vị trí token, mô hình Teacher đóng băng (\code{eval()}, không cập nhật gradient) xuất logits $z_{T,i} \in \mathbb{R}^V$ và Student xuất logits $z_{S,i} \in \mathbb{R}^V$ (dùng chung tokenizer và từ vựng $V = 151{,}936$). Ở nhiệt độ $T > 0$:
+\[
+p_{T,i}^{(T)} = \mathrm{softmax}\!\left(\frac{z_{T,i}}{T}\right), \qquad p_{S,i}^{(T)} = \mathrm{softmax}\!\left(\frac{z_{S,i}}{T}\right).
+\]
+Hàm mất mát Forward KL-Divergence nhân hệ số $T^2$ (nhằm bảo toàn thang độ lớn gradient $\partial \mathcal{L}_{\mathrm{KD}}/\partial z_S$ khi thay đổi $T$) được kết hợp tuyến tính với hàm Cross-Entropy trên nhãn thật:
+\begin{equation}
+\mathcal{L}_{\mathrm{total}} = \alpha \cdot \underbrace{T^2 \cdot \frac{1}{N}\sum_{i=1}^{N} \mathrm{KL}\!\left(p_{T,i}^{(T)} \,\Big\|\, p_{S,i}^{(T)}\right)}_{\mathcal{L}_{\mathrm{KD}}} + (1 - \alpha) \cdot \mathcal{L}_{\mathrm{CE}}(z_S, y).
+\label{eq:kd_loss}
+\end{equation}
+Khác với nhãn cứng one-hot chỉ cung cấp 1 bit thông tin đúng/sai tại mỗi vị trí, phân phối mềm $p_T^{(T)}$ truyền đạt \textit{tri thức ẩn (dark knowledge)} về mức độ tương đồng ngữ nghĩa giữa các từ ứng viên, giúp Student nhỏ hội tụ nhanh và khái quát hóa tốt hơn. Tuy nhiên, như thực nghiệm Tuần 6 sẽ chỉ ra, khi kích thước từ vựng rất lớn ($V = 151{,}936$), việc tăng $T$ quá cao có thể phản tác dụng do rò rỉ xác suất sang đuôi hàng trăm nghìn token ngoài miền.

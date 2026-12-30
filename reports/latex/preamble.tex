@@ -1,0 +1,131 @@
+% !TEX root = main.tex
+% Cấu hình XeLaTeX chuẩn tiếng Việt Unicode (MiKTeX / TeX Live)
+
+\usepackage[left=2.5cm,right=2.0cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{setspace}
+\usepackage{fontspec}
+
+% Font chuẩn báo cáo HUST-SOICT (đã xác nhận sẵn trên Windows/MiKTeX)
+\setmainfont{Times New Roman}
+\setmonofont[Scale=0.84]{Consolas}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{adjustbox}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds}
+\usepackage[hidelinks,bookmarks=true,bookmarksopen=true]{hyperref}
+
+% Tên nhãn tiếng Việt chuẩn
+\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\figurename}{Hình}
+\renewcommand{\tablename}{Bảng}
+\renewcommand{\refname}{Tài liệu tham khảo}
+\renewcommand{\listfigurename}{Danh mục hình vẽ}
+\renewcommand{\listtablename}{Danh mục bảng biểu}
+
+% Bảng màu học thuật nhất quán (tham khảo đồ án mẫu SOICT)
+\definecolor{PrimaryTeal}{HTML}{176A59}
+\definecolor{DeepTeal}{HTML}{0F4C40}
+\definecolor{SlateInk}{HTML}{1E293B}
+\definecolor{MutedGray}{HTML}{64748B}
+\definecolor{CodeBg}{HTML}{F8FAFC}
+\definecolor{CodeBorder}{HTML}{CBD5E1}
+\definecolor{InfoBg}{HTML}{ECFEFF}
+\definecolor{InfoBorder}{HTML}{0E7490}
+\definecolor{WarnBg}{HTML}{FFFBEB}
+\definecolor{WarnBorder}{HTML}{D97706}
+
+% Căn chỉnh khoảng cách & danh sách gọn gàng
+\setstretch{1.15}
+\setlength{\parskip}{5pt}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=2pt,topsep=3pt,parsep=1pt,leftmargin=1.6em}
+\captionsetup{font=small,labelfont=bf}
+\captionsetup[table]{skip=5pt}
+\captionsetup[figure]{skip=5pt}
+\emergencystretch=2.5em
+
+% Kiểu cột tiện dụng cho bảng
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+% Đường dẫn ảnh gốc từ reports/latex/ -> outputs/
+\graphicspath{{../../outputs/}}
+
+% Hộp nhấn mạnh kết luận / lưu ý
+\newcommand{\NoteBox}[1]{%
+  \par\medskip\noindent
+  \fcolorbox{InfoBorder}{InfoBg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \small\color{SlateInk}#1
+    \end{minipage}%
+  }\par\medskip
+}
+
+\newcommand{\WarnBox}[1]{%
+  \par\medskip\noindent
+  \fcolorbox{WarnBorder}{WarnBg}{%
+    \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+      \small\color{SlateInk}#1
+    \end{minipage}%
+  }\par\medskip
+}
+
+% Chèn hình an toàn (tự kiểm tra tồn tại file ảnh)
+\newcommand{\SafeFigure}[5][0.92]{%
+  \begin{figure}[H]
+    \centering
+    \IfFileExists{#2}{%
+      \includegraphics[width=#1\linewidth]{#2}%
+    }{%
+      \fcolorbox{CodeBorder}{CodeBg}{%
+        \begin{minipage}{0.88\linewidth}
+          \vspace{0.4cm}\centering
+          \textbf{[Chưa có tệp ảnh: \texttt{\detokenize{#2}}]}\\[0.15cm]
+          \small\color{MutedGray}Nguồn: \texttt{\detokenize{#5}}
+          \vspace{0.4cm}
+        \end{minipage}%
+      }%
+    }
+    \caption{#3 \textit{\footnotesize(Nguồn: \texttt{\detokenize{#5}})}}
+    \label{#4}
+  \end{figure}
+}
+
+% Định dạng khối lệnh
+\lstset{
+  backgroundcolor=\color{CodeBg},
+  frame=single,
+  rulecolor=\color{CodeBorder},
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+% Header & Footer chuyên nghiệp
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\footnotesize\color{MutedGray}IT3150 -- LLM Compression Lab (Quantization \& Distillation)}
+\fancyhead[R]{\footnotesize\color{MutedGray}Báo cáo tổng kết Đồ án I}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\setlength{\headheight}{15pt}
+
+% Macro viết gọn mã/SHA
+\newcommand{\code}[1]{\texttt{#1}}

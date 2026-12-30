@@ -1,0 +1,187 @@
+% !TEX root = ../main.tex
+\section{Kết quả thực nghiệm và phân tích tổng hợp (Tuần 1 -- Tuần 7)}
+\label{sec:experiments}
+
+\subsection{Nền tảng, kiểm chứng kiến trúc và huấn luyện Baseline (Tuần 1 -- Tuần 3)}
+
+\begin{itemize}
+\item \textbf{Tuần 1 (Hệ sinh thái Hugging Face):} Chạy suy luận định tính trên \code{gpt2} (124M, \code{revision 607a30d7}, \code{RTX 4060}, 5 prompt, 50 token mới/prompt), khảo sát tệp \code{model.safetensors} (\code{522,71 MiB}, 160 tensor) và làm rõ luồng \code{text $\to$ token IDs $\to$ logits [B, T, V] $\to$ next token}.
+\item \textbf{Tuần 2 (Tự cài đặt \code{Mini-Qwen3}):} Kiểm chứng trên \code{outputs/week02/forward\_check.json} đạt \textbf{độ khớp tuyệt đối} với \code{transformers.Qwen3ForCausalLM} (\code{hf\_qwen3\_max\_abs\_diff = 0,0}), bất biến causal mask (\code{causal\_mask\_max\_abs\_diff = 0,0}), và gradient hữu hạn ở toàn bộ tầng.
+\item \textbf{Tuần 3 (Huấn luyện Baseline \code{student-base-v1}):} Trước khi train đầy đủ, bài kiểm tra overfit 1 batch trên \code{RTX 4060} giảm loss từ \code{12,0757} xuống \code{0,00068} trong \code{9,36 giây} (\code{1,57 GiB} VRAM). Sau đó, huấn luyện đầy đủ \code{4.600} bước (\code{301,47M} token) trên \code{NVIDIA L4} mất \code{6.845,2 giây} ($\sim$1h54p, tốc độ \code{$\sim$45.600 tok/s}, Peak VRAM \code{8,19 GiB}), lập kỷ lục \code{best\_val\_loss} mới tại \textbf{23/23 mốc đánh giá} và dừng ở \textbf{\code{val\_loss = 1,4887} (\code{val\_ppl = 4,4315})}, khớp sát \code{train\_loss = 1,4734} (không overfitting).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.50\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{../../outputs/week03/loss_curve.png}
+  \caption{Đường cong Train/Val Loss và Val PPL (Tuần 3).}
+  \label{fig:w3_loss}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.48\linewidth}
+  \centering
+  \includegraphics[width=\linewidth]{../../outputs/week03/attention_heatmap.png}
+  \caption{Bản đồ Attention Layer 0 \& Layer 9 (Head 0).}
+  \label{fig:w3_attn}
+\end{subfigure}
+\caption{Hội tụ huấn luyện Baseline và kiểm chứng trực quan cơ chế Causal Attention trên \code{Mini-Qwen3} \textit{\footnotesize(Nguồn: \code{outputs/week03/loss\_curve.png}, \code{attention\_heatmap.png})}.}
+\label{fig:week03_pair}
+\end{figure}
+
+Hình~\ref{fig:w3_attn} xác nhận nửa tam giác trên có trọng số chính xác bằng \code{0,0} (causal mask hoạt động đúng); trong khi Layer 0 học quan hệ cục bộ sát đường chéo, Layer 9 học được liên kết ngữ nghĩa xa (đại từ quan hệ \textit{``who''} chú ý ngược chính xác về chủ ngữ \textit{``girl''} và \textit{``Lily''}). Đáng chú ý, phép đo mốc zero-shot cho thấy \code{Qwen/Qwen3-0.6B-Base} có \code{val\_ppl = 6,5290} trên \code{TinyStories} --- \textbf{kém hơn} Student 80M chuyên miền (\code{4,4315}) --- tạo tiền đề bắt buộc phải thích nghi miền Teacher ở Tuần 6A.
+
+\subsection{Post-Training Quantization và hiệu ứng quy mô \code{80M} vs \code{0,6B} (Tuần 4 -- Tuần 5)}
+
+Ở Tuần 4, cả 4 phương pháp PTQ đều nén chính xác \code{70/70} lớp Linear, bảo toàn liên kết trọng số (\code{tie\_word\_embeddings = True}) và vượt kiểm tra sinh văn bản. Ở Tuần 5, toàn bộ 5 biến thể \code{Mini-Qwen3} cùng cặp đối chứng quy mô \code{Qwen/Qwen3-0.6B-Base} (\code{196} lớp Linear) được benchmark thống nhất trên cùng GPU \code{NVIDIA L4} với các lớp không nén cố định ở \code{torch.bfloat16} (Bảng~\ref{tab:week05_scale}).
+
+\begin{table}[H]
+\centering
+\caption{Benchmark định lượng PTQ trên \code{Mini-Qwen3 (80M)} và đối chứng quy mô \code{Qwen3-0.6B-Base} (Tuần 5, nguồn: \code{outputs/week05/benchmark\_summary.csv})}
+\label{tab:week05_scale}
+\begin{adjustbox}{max width=\linewidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{L{3.1cm} C{0.7cm} R{1.45cm} R{1.55cm} R{1.45cm} R{1.55cm} R{1.6cm} R{1.6cm} R{2.3cm}}
+\toprule
+\textbf{Mô hình} & \textbf{Bit} & \textbf{Val PPL} & \textbf{$\Delta$ PPL} & \textbf{Linear (MB)} & \textbf{Param (MB)} & \textbf{Loaded VRAM} & \textbf{Avg VRAM B=1} & \textbf{Decode B=1 (tok/s)} \\
+\midrule
+\code{Base BF16} (80M) & 16 & \textbf{4,4318} & 0,0000 & 41,27 & 152,55 & 152,56 & 162,52 & \textbf{73,96 $\pm$ 1,18} \\
+\code{BnB INT8} (80M) & 8 & 4,4337 & +0,0019 & 20,64 & 131,92 & 140,23 & 142,06 & 25,25 $\pm$ 0,22 \\
+\code{BnB NF4} (80M) & 4 & 4,4941 & +0,0623 & \textbf{10,33} & \textbf{121,61} & 130,97 & \textbf{132,80} & 51,22 $\pm$ 0,87 \\
+\code{GPTQ W4} (80M) & 4 & \textbf{4,4832} & \textbf{+0,0514} & 10,65 & 121,93 & \textbf{130,84} & 165,35 & 48,20 $\pm$ 0,52 \\
+\code{AWQ W4} (80M) & 4 & 4,5024 & +0,0706 & 10,74 & 122,02 & 130,94 & 165,52 & 48,22 $\pm$ 0,68 \\
+\midrule
+\code{Qwen3-0.6B BF16} & 16 & 6,5290 & 0,0000 & 840,13 & 1.136,88 & 1.146,89 & 1.157,29 & 26,75 $\pm$ 0,34 \\
+\code{Qwen3-0.6B NF4} & 4 & 7,5441 & +1,0151 & \textbf{210,13} & \textbf{506,88} & \textbf{522,10} & \textbf{532,50} & 18,63 $\pm$ 0,17 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\SafeFigure[0.95]{../../outputs/week05/chart_memory_vs_ppl.png}{Phân rã bộ nhớ Embedding 16-bit vs 70 lớp Linear, đối chiếu Loaded/Avg/Peak VRAM và đường đánh đổi chất lượng -- bộ nhớ trên \code{Mini-Qwen3}.}{fig:w5_mem}{outputs/week05/chart_memory_vs_ppl.png}
+
+\SafeFigure[0.93]{../../outputs/week05/chart_scale_effect.png}{Hiệu ứng quy mô giữa \code{Mini-Qwen3 (80M)} và \code{Qwen3-0.6B}: khi tỉ trọng thân Linear tăng từ 27,1\% lên 73,9\%, nén 4-bit giảm mạnh tổng tham số ($-$55,4\%) và Avg VRAM ($-$54,0\%).}{fig:w5_scale}{outputs/week05/chart_scale_effect.png}
+
+\NoteBox{\textbf{Ba phát hiện cốt lõi về PTQ (trả lời RQ1):}
+\begin{enumerate}
+\item \textbf{Chất lượng 4-bit rất tốt trên mô hình chuyên miền:} \code{BnB INT8} gần như không suy giảm (+0,04\%); trong nhóm 4-bit, \code{GPTQ W4} dẫn đầu (+1,16\%, nhờ bù sai số Hessian), kế đến \code{BnB NF4} (+1,41\%) và \code{AWQ W4} (+1,59\%).
+\item \textbf{Nút thắt 73\% Embedding và hiệu ứng quy mô:} Trên \code{80M}, thân Linear nén đúng \textbf{3,84$\times$--4,00$\times$} (\code{41,27 $\to$ 10,33--10,74 MB}), nhưng bảng từ vựng 16-bit (\code{111,28 MB}, chiếm \textbf{73,0\%}) giới hạn mức giảm tổng ở \textbf{$-$20,1\%}. Ngược lại trên \code{0,6B} (Embedding chỉ chiếm 26,1\%), \code{NF4} cắt tới \textbf{$-$55,4\%} tham số và \textbf{$-$54,0\%} Avg VRAM, đồng thời khoảng cách tốc độ Prefill giữa \code{BF16} và \code{NF4} thu hẹp từ $-$33\% (80M) xuống chỉ còn \textbf{$-$4,5\%} (0,6B).
+\item \textbf{Khác biệt bản chất giữa Loaded VRAM và Avg VRAM:} Khi mới nạp, cả 3 bản 4-bit đều giảm $-$14,2\% (\code{$\sim$130,9 MB}). Nhưng khi sinh token trên PyTorch eager, \code{BnB NF4} chỉ tăng thêm 1,8 MB (\textbf{132,80 MB}, $-$18,3\%), còn \code{GPTQ/AWQ W4} tăng +34,5 MB (\code{$\sim$165,4 MB}) do \code{compressed-tensors} cấp phát vùng đệm giải nén tạm sang \code{bf16}. Ở tốc độ Decode trên 80M, \code{Base BF16} nhanh nhất (\code{73,96 tok/s}), \code{BnB NF4} dẫn đầu nhóm nén (\code{51,22 tok/s}), còn \code{BnB INT8} chậm nhất (\code{25,25 tok/s}) do overhead tách outlier.
+\end{enumerate}}
+
+\subsection{Knowledge Distillation từ \code{Qwen3-0.6B} sang \code{Mini-Qwen3} (Tuần 6)}
+
+Quy trình chưng cất triển khai chặt chẽ theo 3 pha độc lập trên \code{NVIDIA L4}:
+
+\begin{itemize}
+\item \textbf{Phase 6A (Thích nghi miền Teacher):} Fine-tune nhẹ \code{Qwen/Qwen3-0.6B-Base} trong \code{450} bước (\code{14,75M} token $\approx$ 3,25\% của 1 epoch, \code{seed = 100} tách biệt Student, Peak VRAM \code{11,24 GiB}). Val PPL của Teacher giảm từ \code{6,5278} (bước 0) $\to$ \code{4,3059} (bước 150) $\to$ \code{4,0187} (bước 300) $\to$ \textbf{3,8942} (bước 450, \code{train\_loss = 1,3752} khớp sát \code{val\_loss = 1,3595}, không overfit) --- bỏ xa Student Tuần 3 tới \textbf{$-$0,5373 PPL ($-$12,1\%)}.
+\item \textbf{Phase 6B (Pilot Tuning 4 cấu hình trên từ vựng 151.936):} Chạy 200 bước (\code{13,11M} token, \code{warmup = 30}, \code{seed = 42}) so sánh 4 cặp $(T, \alpha)$ (Bảng~\ref{tab:week06_pilot}). Kết quả chỉ ra xu hướng đơn điệu rõ rệt: \textbf{nhiệt độ càng cao càng làm tệ hội tụ} (\code{59,82 $\to$ 50,11 $\to$ 36,76 $\to$ 29,90}). Lý do khoa học: trên bộ từ vựng đa ngữ \code{151.936} token có hơn 140k token không xuất hiện trong \code{TinyStories}, việc nâng $T \in \{1{,}5; 2{,}0\}$ làm phẳng phân phối và rải xác suất vào đuôi nhiễu, đồng thời nhân hệ số $T^2$ khiến KL lấn át CE. Cấu hình \textbf{$T = 1{,}0, \alpha = 0{,}5$} thắng áp đảo ($-$6,86 PPL so với $T=1{,}5$; $-$20,21 PPL so với $T=2{,}0$) và được chốt cho Phase 6C.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\caption{Kết quả Pilot Tuning 4 cấu hình $(T, \alpha)$ ở 200 bước (nguồn: \code{outputs/week06/pilot\_tuning.json})}
+\label{tab:week06_pilot}
+\begin{adjustbox}{max width=\linewidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{C{0.9cm} L{2.2cm} C{0.9cm} C{0.9cm} R{1.5cm} R{1.5cm} R{1.5cm} R{1.6cm} R{2.4cm}}
+\toprule
+\textbf{Hạng} & \textbf{Cấu hình} & $T$ & $\alpha$ & \textbf{KL cuối} & \textbf{CE cuối} & \textbf{Val Loss} & \textbf{Val PPL} & \textbf{Thời gian (L4)} \\
+\midrule
+\textbf{1} & \textbf{\code{t1.0\_a0.5}} & \textbf{1,0} & \textbf{0,5} & \textbf{2,0589} & \textbf{3,3400} & \textbf{3,3980} & \textbf{29,90} & \textbf{1.785,7s (2,0$\times$)} \\
+2 & \code{t1.5\_a0.5} & 1,5 & 0,5 & 4,2110 & 3,5412 & 3,6044 & 36,76 & 3.527,9s \\
+3 & \code{t2.0\_a0.5} & 2,0 & 0,5 & 5,8202 & 3,8715 & 3,9141 & 50,11 & 3.521,6s \\
+4 & \code{t2.0\_a0.7} & 2,0 & 0,7 & 5,7924 & 4,0571 & 4,0913 & 59,82 & 3.508,0s \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\SafeFigure[0.95]{../../outputs/week06/distill_val_ppl_zoom.png}{So sánh 4 ứng viên Pilot Tuning (trái) và đường hội tụ đối chứng 1-đối-1 \code{Distilled Student} vs \code{Base Student} từ bước 1.000 đến 4.600 (phải).}{fig:w6_zoom}{outputs/week06/distill_val_ppl_zoom.png}
+
+\textbf{Phase 6C (Full Distillation đối chứng 1-đối-1, trả lời RQ2):} Trên đúng \code{4.600} bước (\code{301,47M} token, \code{seed = 42}), \code{Distilled Student} (\code{student-distilled-v1}) vượt \code{Base Student} ở \textbf{23/23 mốc đánh giá} (Hình~\ref{fig:w6_zoom}): đạt \code{val\_ppl = 4,4251} ngay tại \textbf{bước 3.600} (tiết kiệm \textbf{21,7\%} số token huấn luyện để vượt mốc cuối \code{4,4315} của Tuần 3) và chốt ở \textbf{\code{val\_ppl = 4,3220}} (\textbf{$-$0,1095 PPL / $-$2,47\%}), thu hồi \textbf{20,4\%} khoảng cách giữa Student và Teacher mà \textbf{không tăng bất kỳ tham số hay độ trễ suy luận nào}. Tại bước 4.500 (cùng một batch khó trên cả Tuần 3 và Tuần 6), soft-label giúp làm mượt biên độ \code{grad\_norm} giảm 28\% (\code{0,615} vs \code{0,857}). Đổi lại, chi phí huấn luyện online KD đắt hơn $\sim$5,7$\times$ trên L4 ($\sim$10,5 giờ ở \code{7.960 tok/s} so với 1,9 giờ ở \code{45.600 tok/s} của Tuần 3).
+
+\subsection{Kết hợp Distillation + Quantization: Ma trận giai thừa 12 mô hình (Tuần 7)}
+
+Nhằm đánh giá khách quan sự kết hợp \code{KD + PTQ} mà không lẫn nhiễu phần cứng hay phiên bản thư viện, Tuần 7 lượng tử hóa \code{student-distilled-v1} bằng đủ 4 thuật toán trên cùng 256 mẫu calibration và benchmark lại toàn bộ \textbf{12 mô hình} (\code{5 Base + 5 Distilled + 2 Teacher FT}) trong cùng một phiên \code{NVIDIA L4} (Bảng~\ref{tab:week07_12models} và Bảng~\ref{tab:week07_interaction}).
+
+\begin{table}[H]
+\centering
+\caption{Bảng tổng hợp Benchmark giai thừa 12 mô hình trên cùng phiên \code{NVIDIA L4} (nguồn: \code{outputs/week07/benchmark\_summary.csv})}
+\label{tab:week07_12models}
+\begin{adjustbox}{max width=\linewidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{L{3.1cm} C{0.7cm} R{1.3cm} R{1.5cm} R{1.6cm} R{1.5cm} R{1.6cm} R{1.6cm} R{1.5cm} R{1.6cm}}
+\toprule
+\textbf{Mô hình} & \textbf{Bit} & \textbf{Val PPL} & \textbf{$\Delta$ nội nhóm} & \textbf{$\Delta$ vs Base BF16} & \textbf{Param (MB)} & \textbf{Avg VRAM B=1} & \textbf{Dec B=1 (tok/s)} & \textbf{Dec B=8 (tok/s)} & \textbf{Prefill (tok/s)} \\
+\midrule
+\textbf{Base BF16} & 16 & 4,4318 & 0,0000 & 0,0000 & 152,55 & 162,52 & \textbf{72,42} & 550,14 & \textbf{178.705} \\
+Base INT8 & 8 & 4,4337 & +0,0019 & +0,0019 & 131,92 & 142,06 & 25,32 & 180,50 & 65.998 \\
+Base NF4 & 4 & 4,4941 & +0,0623 & +0,0623 & 121,61 & 132,80 & 51,28 & 401,78 & 117.163 \\
+Base GPTQ W4 & 4 & 4,4832 & +0,0514 & +0,0514 & 121,93 & 165,35 & 46,53 & 361,72 & 135.848 \\
+Base AWQ W4 & 4 & 4,5024 & +0,0706 & +0,0706 & 122,02 & 165,52 & 46,34 & 361,05 & 131.155 \\
+\midrule
+\textbf{Distilled BF16} & 16 & \textbf{4,3218} & 0,0000 & \textbf{$-$0,1100} & 152,55 & 164,27 & 71,06 & \textbf{554,69} & 173.517 \\
+Distilled INT8 & 8 & 4,3243 & +0,0025 & $-$0,1075 & 131,92 & 142,06 & 24,86 & 180,59 & 64.571 \\
+\textbf{Distilled NF4} & 4 & \textbf{4,3900} & +0,0682 & \textbf{$-$0,0418} & \textbf{121,61} & \textbf{132,80} & \textbf{51,97} & \textbf{408,66} & 118.884 \\
+\textbf{Distilled GPTQ W4} & 4 & \textbf{4,3735} & \textbf{+0,0517} & \textbf{$-$0,0583} & 121,93 & 165,35 & 47,85 & 360,08 & 138.617 \\
+Distilled AWQ W4 & 4 & 4,3971 & +0,0753 & $-$0,0347 & 122,02 & 165,52 & 46,54 & 354,00 & 133.474 \\
+\midrule
+\textbf{Teacher FT BF16} & 16 & \textbf{3,8951} & 0,0000 & $-$0,5367 & 1.136,88 & 1.157,29 & 26,57 & 206,18 & 21.794 \\
+\textbf{Teacher FT NF4} & 4 & \textbf{4,2050} & +0,3099 & $-$0,2268 & 506,88 & 532,50 & 18,61 & 141,07 & 20.949 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Phân tích tương tác giai thừa \code{Distillation $\times$ Quantization} theo từng thuật toán nén}
+\label{tab:week07_interaction}
+\footnotesize
+\renewcommand{\arraystretch}{1.16}
+\begin{tabular}{L{2.5cm} R{1.5cm} R{1.6cm} R{2.1cm} R{1.7cm} R{1.8cm} R{2.3cm}}
+\toprule
+\textbf{Thuật toán} & \textbf{Base PPL} & \textbf{Dist. PPL} & \textbf{KD Gain} & \textbf{Base $\Delta_{\text{quant}}$} & \textbf{Dist. $\Delta_{\text{quant}}$} & \textbf{Chênh độ nhạy} \\
+\midrule
+\code{BF16} & 4,4318 & 4,3218 & \textbf{$-$0,1100} & 0,0000 & 0,0000 & 0,0000 \\
+\code{BnB INT8} & 4,4337 & 4,3243 & \textbf{$-$0,1094} & +0,0019 & +0,0025 & +0,0006 \\
+\code{GPTQ W4} & 4,4832 & 4,3735 & \textbf{$-$0,1097} & +0,0514 & +0,0517 & \textbf{+0,0003} \\
+\code{BnB NF4} & 4,4941 & 4,3900 & \textbf{$-$0,1041} & +0,0623 & +0,0682 & +0,0059 \\
+\code{AWQ W4} & 4,5024 & 4,3971 & \textbf{$-$0,1053} & +0,0706 & +0,0753 & +0,0047 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\SafeFigure[0.95]{../../outputs/week07/chart_week07_ppl_matrix.png}{Ma trận Perplexity đối chứng \code{Base} vs \code{Distilled} trên 5 mức bit (trái) và độ nhạy suy giảm lượng tử hóa nội nhóm $\Delta\text{PPL}_{\text{quant}}$ (phải).}{fig:w7_matrix}{outputs/week07/chart_week07_ppl_matrix.png}
+
+\SafeFigure[0.95]{../../outputs/week07/chart_week07_pareto.png}{Đường biên Pareto của 10 biến thể Student: Chất lượng vs Tham số GPU (trái) và Chất lượng vs Avg VRAM thực chạy $B=1$ (phải).}{fig:w7_pareto}{outputs/week07/chart_week07_pareto.png}
+
+\SafeFigure[0.95]{../../outputs/week07/chart_week07_speed_and_teacher.png}{Tốc độ Decode khẳng định 0\% KD inference overhead (trái) và chuỗi nén đầu--cuối từ \code{Teacher FT 0,6B} xuống \code{Distilled 4-bit} (phải).}{fig:w7_speed}{outputs/week07/chart_week07_speed_and_teacher.png}
+
+\textbf{Phân tích cơ chế tương tác và đánh đổi (trả lời RQ3 \& RQ4):}
+\begin{enumerate}
+\item \textbf{Toàn bộ 3 cấu hình \code{Distilled + 4-bit} đều đánh bại \code{Base BF16} chưa nén (\code{4,4318}):} \code{Distilled GPTQ W4} đạt \textbf{4,3735} ($-$0,0583 PPL / $-$1,32\%), \code{Distilled NF4} đạt \textbf{4,3900} ($-$0,0418 PPL / $-$0,94\%) và \code{Distilled AWQ W4} đạt \textbf{4,3971} ($-$0,0347 PPL / $-$0,78\%).
+\item \textbf{Cộng tính gần trực giao, KHÔNG ``miễn nhiễm'' lượng tử hóa:} Trên cả 4/4 thuật toán nén (Bảng~\ref{tab:week07_interaction}), $\Delta\text{PPL}_{\text{quant}}$ của \code{Distilled} đều nhỉnh hơn rất nhẹ so với \code{Base} (+0,0003 đến +0,0059) vì mật độ thông tin nén vào cùng \code{21,64M} trọng số thân Transformer cao hơn làm trọng số hơi nhạy hơn trước nhiễu làm tròn. Đáng chú ý, \textbf{\code{GPTQ W4} nhờ cơ chế bù Hessian theo cột gần như triệt tiêu hoàn toàn độ nhạy tăng thêm này} (+0,0517 vs +0,0514). Tổng thể kết hợp thắng lớn về Pareto bởi biên lợi ích của KD ($-$0,110 PPL) lớn gần gấp đôi tổn hao của 4-bit (+0,052 đến +0,075 PPL).
+\item \textbf{Không mặc định kết hợp luôn tốt nhất --- Khuyến nghị theo kịch bản tài nguyên:} Bảng~\ref{tab:deploy_matrix} tổng hợp lựa chọn khách quan theo từng ràng buộc vận hành thực tế.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{Ma trận khuyến nghị chọn cấu hình triển khai dựa trên số đo thực nghiệm}
+\label{tab:deploy_matrix}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{L{4.0cm} L{3.1cm} L{7.6cm}}
+\toprule
+\textbf{Mục tiêu / Ràng buộc chính} & \textbf{Cấu hình tối ưu} & \textbf{Bằng chứng định lượng (NVIDIA L4)} \\
+\midrule
+Chất lượng tối đa, dư $\sim$550 MB VRAM, chấp nhận sinh chậm & \textbf{\code{Teacher FT NF4}} & Val PPL \textbf{4,2050} (tốt hơn mọi bản 80M), nhưng Avg VRAM \code{532,5 MB} (4,0$\times$) và chỉ đạt \code{18,6 tok/s} (chậm hơn 2,8$\times$). \\
+Tốc độ \& chất lượng cao nhất nhóm 80M ($\sim$165 MB VRAM) & \textbf{\code{Distilled BF16}} & Val PPL \textbf{4,3218}, Decode \textbf{71,1 / 554,7 tok/s}, nhanh hơn và nhẹ hơn \code{GPTQ W4} trên PyTorch eager. \\
+VRAM thực chạy nhỏ nhất + tốc độ nhóm nén cao nhất & \textbf{\code{Distilled NF4}} & Avg VRAM \textbf{132,8 MB} (\textbf{8,7$\times$} nhỏ hơn Teacher BF16), Decode \textbf{52,0 / 408,7 tok/s} (\textbf{2,0--2,8$\times$} nhanh hơn Teacher), vượt \code{Base BF16} (\code{4,3900}). \\
+Tệp phân phối tĩnh nhỏ nhất + chất lượng 4-bit tốt nhất & \textbf{\code{Distilled GPTQ W4}} & Tệp \code{safetensors} \textbf{121,96 MB} (\textbf{9,3$\times$} nhỏ hơn Teacher BF16), Val PPL 4-bit tốt nhất (\textbf{4,3735}), sẵn sàng cho engine \code{vLLM/Marlin}. \\
+\bottomrule
+\end{tabular}
+\end{table}

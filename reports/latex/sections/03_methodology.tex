@@ -1,0 +1,82 @@
+% !TEX root = ../main.tex
+\section{Thiết kế hệ thống, dữ liệu và giao thức thực nghiệm}
+
+\subsection{Thiết kế kiến trúc Student \code{Mini-Qwen3} (\texorpdfstring{$\sim$}{~}80M)}
+
+Để phục vụ trực tiếp cả lượng tử hóa \code{group\_size=128} (Tuần 4, 7) lẫn chưng cất tri thức trực tiếp không qua ánh xạ từ vựng với Teacher \code{Qwen/Qwen3-0.6B-Base} (Tuần 6), mô hình Student \code{MiniQwen3ForCausalLM} (\code{src/llm\_compression\_lab/model.py}, cấu hình \code{configs/week02.json}) được thiết kế với các tham số tổng hợp ở Bảng~\ref{tab:mini_qwen3_arch}.
+
+\begin{table}[H]
+\centering
+\caption{Thông số kiến trúc \code{Mini-Qwen3} ($\sim$80M) và lý do kỹ thuật}
+\label{tab:mini_qwen3_arch}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{L{4.2cm} C{2.3cm} L{8.2cm}}
+\toprule
+\textbf{Tham số} & \textbf{Giá trị} & \textbf{Lý do thiết kế} \\
+\midrule
+\code{vocab\_size} & \code{151.936} & Khớp tuyệt đối tokenizer \code{Qwen/Qwen3-0.6B-Base} cho KD trực tiếp \\
+\code{hidden\_size} ($D$) & \code{384} & Chia hết cho \code{128} ($3 \times 128$), tương thích \code{group\_size=128} của GPTQ/AWQ \\
+\code{num\_hidden\_layers} ($L$) & \code{10} & Tổng \code{70} lớp Linear thân Transformer (\code{21,64M} tham số, 27,05\%) \\
+\code{num\_attention\_heads} ($H_q$) & \code{6} & $H_q \times d_{\text{head}} = 6 \times 64 = 384$ \\
+\code{num\_key\_value\_heads} ($H_{kv}$) & \code{2} & GQA tỉ lệ 3:1, chiều KV $= 128$ (chia hết cho \code{128}) \\
+\code{intermediate\_size} & \code{1.536} & SwiGLU MLP ($12 \times 128$), tối ưu cho Tensor Core \& nén nhóm \\
+\code{max\_position\_embeddings} & \code{512} & Độ dài ngữ cảnh đủ gọn cho ngân sách VRAM L4 khi tính logits $V=151\text{k}$ \\
+\code{tie\_word\_embeddings} & \code{True} & Chia sẻ \code{embed\_tokens}/\code{lm\_head} (\code{58,34M} tham số, 72,95\%) \\
+\midrule
+\textbf{Tổng tham số duy nhất} & \textbf{79.979.648} & Xuất/nạp chuẩn \code{safetensors} tương thích \code{AutoModelForCausalLM} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Dữ liệu \code{TinyStories}, kỷ luật tách tập và Calibration}
+
+Toàn bộ thí nghiệm Tuần 3--7 sử dụng bộ dữ liệu \code{roneneldan/TinyStories} \cite{eldan2023tinystories} (giấy phép \code{CDLA-Sharing-1.0}), được tokenize một lần duy nhất bằng tokenizer \code{Qwen/Qwen3-0.6B-Base} và lưu dưới dạng mảng nhị phân \code{np.uint32} (bắt buộc vì $151{,}936 > 65{,}535$ của \code{uint16}):
+\begin{itemize}
+\item \textbf{Tách split nghiêm ngặt trước khi cắt cửa sổ:} Tập \code{train} gồm \code{2.119.719} truyện (\textbf{453.271.091 token}); tập \code{validation} độc lập gồm \code{21.990} truyện (\textbf{4.563.985 token}). Các truyện được nối bằng \code{eos\_token\_id = 151643} và cắt cửa sổ \code{seq\_len = 512} (input $[t_0 \dots t_{511}]$, target $[t_1 \dots t_{512}]$).
+\item \textbf{Tập Calibration không rò rỉ:} Cố định \textbf{256 cửa sổ} (\code{131.072} token) trích từ \code{train.bin} qua \code{calib\_indices.json} (\code{seed = 42}, hàm nạp kiểm tra cứng \code{source\_split == "train"}), dùng chung đồng nhất cho \code{GPTQ W4} và \code{AWQ W4} ở cả Tuần 4 lẫn Tuần 7.
+\item \textbf{Chuẩn đánh giá Perplexity thống nhất:} Mọi phép đo \code{val\_loss} / \code{val\_ppl} từ Tuần 3 đến Tuần 7 đều tính Cross-Entropy ở độ chính xác \code{float32} trên đúng \textbf{204.800 token} (\code{400} cửa sổ $\times$ \code{512} token đầu tiên của \code{val.bin}).
+\end{itemize}
+
+\subsection{Tối ưu kỹ thuật cho phần cứng NVIDIA L4 và kiểm soát công bằng}
+
+Quá trình triển khai trên Google Colab Pro (\code{NVIDIA L4 22,03 GB}, CUDA \code{13.0}, \code{torch 2.14.1+cu130}, \code{transformers 5.24.1}, \code{bitsandbytes 0.51.0}, \code{llmcompressor 0.16.0}) giải quyết hai thách thức kỹ thuật lớn do kích thước từ vựng \code{151.936}:
+
+\begin{enumerate}
+\item \textbf{Lựa chọn \code{llmcompressor} kế nhiệm \code{AutoGPTQ}/\code{AutoAWQ}:} Kiểm tra tương thích sớm (Tuần 2, \code{outputs/week02/colab\_quant\_compat.json}) xác nhận \code{AutoGPTQ}/\code{AutoAWQ} cũ đã ngừng bảo trì và không tương thích kiến trúc \code{Qwen3ForCausalLM} có \code{QK-Norm}; chuyển sang \code{llmcompressor} (dự án vLLM) giúp chạy gốc cả \code{GPTQModifier} lẫn \code{AWQModifier}, nén thực trên đĩa với \code{save\_compressed=True} và giữ nguyên \code{tie\_word\_embeddings=True}.
+\item \textbf{Hàm mất mát giải tích \code{\_ChunkedDistillationLossFn}:} Ở Tuần 6, mỗi micro-batch sinh hai tensor logits $z_S, z_T \in \mathbb{R}^{2048 \times 151936}$ nặng hơn \code{1,24 GiB}. Dùng \code{gradient\_checkpointing} tiêu chuẩn làm chậm L4 xuống \code{3.720 tok/s} do tính lại \code{log\_softmax} hai lần. Đồ án tự cài đặt \code{torch.autograd.Function} tính đồng thời loss và gradient giải tích hoàn toàn bằng \code{fp32} theo lát \code{chunk\_tokens=1024}:
+\[
+\frac{\partial \mathcal{L}_{\mathrm{total}}}{\partial z_{S,i}} = \frac{1}{N}\Big[\alpha\, T \big(p_{S,i}^{(T)} - p_{T,i}^{(T)}\big) + (1 - \alpha)\big(p_{S,i}^{(1)} - \mathbf{e}_{y_i}\big)\Big],
+\]
+rồi ép về \code{bfloat16} (đặc biệt khi $T=1{,}0$ chỉ tính \code{softmax} Student đúng một lần). Tối ưu này tăng tốc gấp \textbf{2,0$\times$} ở chế độ eager (\code{7.340 tok/s}), đạt \textbf{$\sim$7.960 tok/s} khi bật \code{torch.compile} cho cả Student và Teacher (\code{use\_cache=False}) với Peak VRAM chỉ \textbf{9,19 GiB}.
+\item \textbf{Đối chứng 1-đối-1 và quy trình đo sạch:} \code{Base Student} (Tuần 3) và \code{Distilled Student} (Tuần 6C) cùng khởi tạo ngẫu nhiên với \code{seed = 42}, cùng thứ tự batch (\code{DeterministicChunkBatcher}), cùng \code{4.600} bước (\code{301.465.600} token), cùng lịch cosine LR (\code{6e-4 $\to$ 6e-5}, warmup 200). Khi benchmark (Tuần 5, 7), tất cả lớp không nén được ép thống nhất về \code{torch.bfloat16}, dọn sạch GPU giữa từng mô hình, đo \textbf{2 warm-up + 5 lượt} có \code{torch.cuda.synchronize()} (greedy 128 token mới ở $B=1, B=8$; prefill $8 \times 512$), và đo \code{avg\_vram\_gen\_mb} bằng cách lấy mẫu \code{memory\_allocated()} tại mỗi bước sinh token trên một lượt tách biệt để không ảnh hưởng số đo tốc độ.
+\end{enumerate}
+
+\subsection{Bảng truy vết 7 mô hình đóng băng trên Hugging Face Hub Private}
+
+Toàn bộ kết quả định lượng trong Mục~\ref{sec:experiments} đều xuất phát từ 7 checkpoint đã đóng băng \code{commit SHA} dưới namespace \code{cacancap/*} (Bảng~\ref{tab:hf_registry}).
+
+\begin{table}[H]
+\centering
+\caption{Danh mục 7 checkpoint đóng băng trên Hugging Face Hub Private}
+\label{tab:hf_registry}
+\begin{adjustbox}{max width=\linewidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{L{3.5cm} L{6.6cm} C{2.0cm} C{1.6cm} R{1.6cm}}
+\toprule
+\textbf{Vai trò (Tuần)} & \textbf{HF Hub Repository (\code{cacancap/...})} & \textbf{Commit SHA} & \textbf{Đĩa (MB)} & \textbf{Val PPL} \\
+\midrule
+Base Student BF16 (T3) & \code{mini-qwen3-80m-student-base-v1} & \code{4d54f659} & 305,11\textsuperscript{*} & 4,4318 \\
+Base GPTQ W4 (T4) & \code{mini-qwen3-80m-student-base-gptq-w4} & \code{02ff9dc1} & 121,96 & 4,4832 \\
+Base AWQ W4 (T4) & \code{mini-qwen3-80m-student-base-awq-w4} & \code{c082093a} & 122,05 & 4,5024 \\
+Teacher FT BF16 (T6A) & \code{qwen3-0.6b-teacher-tinystories-v1} & \code{e6fdcef7} & 1.136,91 & 3,8951 \\
+Distilled Student BF16 (T6C) & \code{mini-qwen3-80m-student-distilled-v1} & \code{b0c78ca9} & 305,11\textsuperscript{*} & 4,3218 \\
+Distilled GPTQ W4 (T7A) & \code{mini-qwen3-80m-student-distilled-gptq-w4} & \code{e3c29fba} & 121,96 & 4,3735 \\
+Distilled AWQ W4 (T7A) & \code{mini-qwen3-80m-student-distilled-awq-w4} & \code{66a419d3} & 122,05 & 4,3971 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\vspace{2pt}
+{\footnotesize\textit{\textsuperscript{*}Hai bản Student gốc được lưu từ master weights \code{fp32} (305,11 MB trên đĩa) và nạp vào GPU ở \code{bfloat16} (152,55 MB). Các bản \code{BnB INT8/NF4} lượng tử hóa on-the-fly trực tiếp từ hai checkpoint gốc tương ứng.}}
+\end{table}

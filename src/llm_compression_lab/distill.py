@@ -563,6 +563,139 @@ def plot_distill_curves(
     return True
 
 
+def plot_week06_analysis_chart(
+    distill_history_csv: str | Path,
+    baseline_history_csv: str | Path,
+    pilot_json_path: str | Path,
+    out_path: str | Path,
+    teacher_val_ppl: float = 3.8942,
+    zoom_min_step: int = 1000,
+) -> bool:
+    """Render a 2-panel Week 6 analysis chart: (1) Pilot 4-config sweep, (2) Val PPL zoom."""
+    try:
+        import matplotlib
+
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+    except ImportError:
+        print("[WARN] matplotlib not installed; skipping distill_val_ppl_zoom.png.")
+        return False
+
+    pilot_payload = json.loads(Path(pilot_json_path).read_text(encoding="utf-8"))
+    candidates = sorted(pilot_payload.get("candidates", []), key=lambda r: float(r["val_perplexity"]), reverse=True)
+
+    d_steps, d_ppls = _read_baseline_val_curve(distill_history_csv)
+    b_steps, b_ppls = _read_baseline_val_curve(baseline_history_csv)
+
+    d_zoom = [(s, p) for s, p in zip(d_steps, d_ppls) if s >= zoom_min_step]
+    b_zoom = [(s, p) for s, p in zip(b_steps, b_ppls) if s >= zoom_min_step]
+
+    fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.9))
+
+    # Left panel: Phase 6B Pilot Tuning (4 configurations)
+    ax0 = axes[0]
+    labels = [f"T={c['temperature']}, a={c['alpha']}" for c in candidates]
+    vals = [float(c["val_perplexity"]) for c in candidates]
+    best_idx = vals.index(min(vals))
+    colors = ["#1f77b4" if i == best_idx else "#8c96a0" for i in range(len(vals))]
+    bars = ax0.bar(range(len(vals)), vals, color=colors, width=0.58, edgecolor="#222222", linewidth=0.7)
+    ax0.set_xticks(range(len(vals)))
+    ax0.set_xticklabels(labels, fontsize=9.5)
+    ax0.set_ylabel("Validation Perplexity at Step 200 (lower is better)")
+    ax0.set_title("Phase 6B — Pilot Sweep on Vocab 151,936 (200 steps)")
+    ax0.set_ylim(0, max(vals) * 1.18)
+    ax0.grid(True, axis="y", alpha=0.3)
+    for idx, (bar, v) in enumerate(zip(bars, vals)):
+        tag = f"{v:.2f}\n(Best)" if idx == best_idx else f"{v:.2f}"
+        weight = "bold" if idx == best_idx else "normal"
+        ax0.text(
+            bar.get_x() + bar.get_width() / 2.0,
+            v + max(vals) * 0.025,
+            tag,
+            ha="center",
+            va="bottom",
+            fontsize=9,
+            fontweight=weight,
+            color="#0b3d91" if idx == best_idx else "#222222",
+        )
+
+    # Right panel: Phase 6C Val PPL Zoom (steps 1,000 -> 4,600)
+    ax1 = axes[1]
+    if b_zoom:
+        ax1.plot(
+            [x[0] for x in b_zoom],
+            [x[1] for x in b_zoom],
+            marker="s",
+            markersize=4,
+            linewidth=1.7,
+            linestyle="--",
+            color="#6e7681",
+            label="Week 3 Base Student (Hard CE)",
+        )
+    if d_zoom:
+        ax1.plot(
+            [x[0] for x in d_zoom],
+            [x[1] for x in d_zoom],
+            marker="o",
+            markersize=4.5,
+            linewidth=2.0,
+            color="#1f77b4",
+            label="Week 6 Distilled Student (T=1.0, a=0.5)",
+        )
+    ax1.axhline(
+        teacher_val_ppl,
+        linestyle="-.",
+        linewidth=1.4,
+        color="#d62728",
+        label=f"Fine-tuned Teacher ({teacher_val_ppl:.2f})",
+    )
+
+    if b_zoom and d_zoom:
+        b_final_step, b_final_ppl = b_zoom[-1]
+        d_final_step, d_final_ppl = d_zoom[-1]
+        ax1.axhline(b_final_ppl, linestyle=":", linewidth=1.0, color="#6e7681", alpha=0.7)
+        # Highlight crossover around step 3600 where Distilled first beats Week 3 final
+        crossover = next(((s, p) for s, p in d_zoom if p <= b_final_ppl), None)
+        if crossover is not None:
+            cs, cp = crossover
+            ax1.scatter([cs], [cp], s=65, color="#2ca02c", zorder=5, edgecolor="#111111", linewidth=0.8)
+            ax1.annotate(
+                f"Beats Base final @ step {cs}\n({cp:.3f} < {b_final_ppl:.3f}, -21.7% tok)",
+                xy=(cs, cp),
+                xytext=(cs - 1020, cp + 0.88),
+                fontsize=8.5,
+                color="#1b5e20",
+                fontweight="bold",
+                arrowprops={"arrowstyle": "->", "color": "#2ca02c", "lw": 1.15},
+                bbox={"boxstyle": "round,pad=0.25", "facecolor": "#f0fff4", "edgecolor": "#2ca02c", "alpha": 0.94},
+            )
+        ax1.annotate(
+            f"Final: {d_final_ppl:.3f} vs {b_final_ppl:.3f}\n(-0.110 PPL, 20.4% gap)",
+            xy=(d_final_step, d_final_ppl),
+            xytext=(d_final_step - 1550, teacher_val_ppl + 0.08),
+            fontsize=8.5,
+            color="#0b3d91",
+            fontweight="bold",
+            arrowprops={"arrowstyle": "->", "color": "#1f77b4", "lw": 1.15},
+            bbox={"boxstyle": "round,pad=0.25", "facecolor": "#eef6ff", "edgecolor": "#1f77b4", "alpha": 0.94},
+        )
+
+    ax1.set_xlim(zoom_min_step - 100, 4750)
+    ax1.set_ylim(3.75, 6.55)
+    ax1.set_xlabel("Training Step")
+    ax1.set_ylabel("Validation Perplexity (lower is better)")
+    ax1.set_title("Phase 6C — Convergence Zoom (Steps 1,000 → 4,600)")
+    ax1.grid(True, alpha=0.3)
+    ax1.legend(loc="upper right", fontsize=8.8)
+
+    target = Path(out_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fig.tight_layout()
+    fig.savefig(target, dpi=150)
+    plt.close(fig)
+    return True
+
+
 def _get_package_versions() -> dict[str, str]:
     import transformers
 

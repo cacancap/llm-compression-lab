@@ -5,7 +5,7 @@ Nghiên cứu và thực nghiệm có hệ thống về **nén Mô hình Ngôn n
 - **Học phần:** IT3150 — Đồ án I (Project I), Trường CNTT & TT (SOICT) — Đại học Bách khoa Hà Nội
 - **Sinh viên thực hiện:** Nguyễn Xuân Sơn (`MSSV: 202416345`)
 - **Giảng viên hướng dẫn:** ThS. Đỗ Tuấn Anh
-- **Báo cáo tổng kết & Đề cương Đồ án chuyên ngành (PDF / LaTeX):** [reports/latex/main.pdf](reports/latex/main.pdf) | [reports/latex/main.tex](reports/latex/main.tex)
+- **Báo cáo tổng kết Đồ án I (PDF / LaTeX):** [reports/latex/main.pdf](reports/latex/main.pdf) | [reports/latex/main.tex](reports/latex/main.tex)
 
 ---
 
@@ -41,7 +41,7 @@ Toàn bộ mô hình được đánh giá trên cùng **`204,800` tokens** (`Tin
 | **5** | Benchmark & Scale Effect (`80M` vs `0.6B`) | [week05_plan.md](docs/week05_plan.md) | [week05_colab_benchmark.ipynb](notebooks/week05_colab_benchmark.ipynb) | [week05_report.md](reports/week05_report.md) | `outputs/week05/` |
 | **6** | Knowledge Distillation (`0.6B → 80M`) | [week06_plan.md](docs/week06_plan.md) | [week06_colab_distill.ipynb](notebooks/week06_colab_distill.ipynb) | [week06_report.md](reports/week06_report.md) | `outputs/week06/` |
 | **7** | Tổ hợp `KD + PTQ` (`12` mô hình) | [week07_plan.md](docs/week07_plan.md) | [week07_colab_combined.ipynb](notebooks/week07_colab_combined.ipynb) | [week07_report.md](reports/week07_report.md) | `outputs/week07/` |
-| **8** | Báo cáo tổng kết & Đề cương ĐACN | [week08_plan.md](docs/week08_plan.md) | — | **[main.pdf](reports/latex/main.pdf)** (`LaTeX`) | [reproducibility.md](docs/reproducibility.md) |
+| **8** | Báo cáo tổng kết & Tái lập | [week08_plan.md](docs/week08_plan.md) | — | **[main.pdf](reports/latex/main.pdf)** (`LaTeX`) | [reproducibility.md](docs/reproducibility.md) |
 
 ---
 
@@ -81,6 +81,6 @@ Pop-Location
 ```
 
 ### 3. Hướng dẫn tái lập đầy đủ trên Local & Google Colab Pro
-Xem chi tiết môi trường, 7 `commit SHA` trên Hugging Face Hub Private, cấu trúc Google Drive và bộ lệnh từng tuần tại [docs/reproducibility.md](docs/reproducibility.md).
+Xem chi tiết môi trường, 7 `commit SHA` công khai trên Hugging Face Hub, cấu trúc Google Drive và bộ lệnh từng tuần tại [docs/reproducibility.md](docs/reproducibility.md).
 
 > **Quy tắc kho mã nguồn:** Không commit trọng số mô hình (`*.pt`, `*.safetensors`, `*.bin`), dữ liệu lớn hay access token vào Git.

@@ -1,0 +1,55 @@
+% !TEX root = ../main.tex
+% ==================== TRANG BÌA CHUẨN ĐẠI HỌC BÁCH KHOA HÀ NỘI ====================
+\begin{titlepage}
+\thispagestyle{empty}
+
+% Khung viền đôi trang bìa vẽ bằng TikZ
+\begin{tikzpicture}[remember picture, overlay]
+  \draw[hustnavy, line width=2pt]
+    ($(current page.north west) + (1.6cm,-1.6cm)$)
+    rectangle
+    ($(current page.south east) + (-1.4cm,1.6cm)$);
+  \draw[hustnavy, line width=0.8pt]
+    ($(current page.north west) + (1.78cm,-1.78cm)$)
+    rectangle
+    ($(current page.south east) + (-1.58cm,1.78cm)$);
+\end{tikzpicture}
+
+\begin{center}
+  {\fontsize{13}{16}\selectfont \textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\[4pt]
+  {\fontsize{13}{16}\selectfont \textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}}\\[4pt]
+  {\color{hustnavy}\rule{6cm}{0.8pt}}
+
+  \vspace{1.2cm}
+
+  \IfFileExists{assets/hust-logo.png}{%
+    \includegraphics[height=3.6cm]{assets/hust-logo.png}%
+  }{%
+    \fbox{\parbox[c][3.2cm]{2.6cm}{\centering\small Logo HUST\\(assets/hust-logo.png)}}%
+  }
+
+  \vspace{1.4cm}
+
+  {\fontsize{22}{28}\selectfont \textbf{\color{hustnavy} BÁO CÁO ĐỒ ÁN I}}\\[10pt]
+  {\fontsize{13}{18}\selectfont \textbf{IT3150: Project I}}
+
+  \vspace{1.0cm}
+
+  {\fontsize{15}{22}\selectfont \textbf{\underline{Đề tài}: Nghiên cứu và thực nghiệm nén mô hình ngôn ngữ lớn}}\\[4pt]
+  {\fontsize{15}{22}\selectfont \textbf{bằng Quantization và Knowledge Distillation}}
+
+  \vspace{1.8cm}
+
+  \renewcommand{\arraystretch}{1.45}
+  \begin{tabular}{l l}
+    \textbf{Giảng viên hướng dẫn:} & \textbf{ThS. Đỗ Tuấn Anh} \\
+    \textbf{Sinh viên thực hiện:} & \textbf{Nguyễn Xuân Sơn} \\
+    \textbf{Mã số sinh viên:} & 202416345 \\
+    \textbf{Kho mã nguồn:} & \code{https://github.com/cacancap/llm-compression-lab} \\
+  \end{tabular}
+
+  \vfill
+
+  {\fontsize{12}{15}\selectfont \textbf{Hà Nội, tháng 12 năm 2026}}
+\end{center}
+\end{titlepage}

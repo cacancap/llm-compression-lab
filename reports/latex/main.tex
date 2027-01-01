@@ -5,19 +5,32 @@
 
 \begin{document}
 
-% Trang bìa và Tóm tắt điều hành
-\input{sections/00_cover_and_abstract}
+% Trang bìa chuẩn Đại học Bách khoa Hà Nội
+\input{sections/00_cover}
 
-\newpage
+% Phần Mục lục đánh số La Mã
+\pagenumbering{roman}
+\setcounter{page}{1}
 \tableofcontents
-\newpage
+\clearpage
 
-% Nội dung chính
+% Nội dung chính đánh số Ả Rập
+\pagenumbering{arabic}
+\setcounter{page}{1}
 \input{sections/01_introduction}
+
 \input{sections/02_theory}
+
+\clearpage
 \input{sections/03_methodology}
+
+\clearpage
 \input{sections/04_experiments}
-\input{sections/05_discussion_and_proposal}
+
+\clearpage
+\input{sections/05_discussion_and_conclusion}
+
+\clearpage
 \input{sections/06_references}
 
 \end{document}

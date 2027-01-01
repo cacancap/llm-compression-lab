@@ -22,11 +22,11 @@ Dự án vận hành theo mô hình **Hybrid** giữa máy trạm cục bộ (ph
 
 ---
 
-## 2. Danh mục 7 Checkpoint Đóng băng trên Hugging Face Hub Private
+## 2. Danh mục 7 Checkpoint Đóng băng Công khai trên Hugging Face Hub
 
 Mọi phép đo ở Tuần 4, 5, 6 và 7 đều ghim cứng đúng `revision` (commit SHA) để đảm bảo tái lập theo từng bit trọng số:
 
-| # | Vai trò | Repository (`HF Hub Private`) | Commit SHA (`revision`) | Log bằng chứng |
+| # | Vai trò | Repository (`HF Hub Public`) | Commit SHA (`revision`) | Log bằng chứng |
 | :-: | :--- | :--- | :--- | :--- |
 | 1 | Base Student BF16 (Tuần 3) | `cacancap/mini-qwen3-80m-student-base-v1` | `4d54f659cc157e45a4334ca87c5fabba8beb0b37` | `outputs/week03/run_summary.json` |
 | 2 | Base GPTQ W4 (Tuần 4) | `cacancap/mini-qwen3-80m-student-base-gptq-w4` | `02ff9dc1bf03b7bdfb71d201c40c37a9d6d5aaeb` | `outputs/week04/week04_overview.json` |

@@ -1,0 +1,32 @@
+% !TEX root = ../main.tex
+\section{Thảo luận, hạn chế khách quan và kết luận}
+
+\subsection{Hạn chế khách quan từ số đo thực nghiệm}
+
+Tuân thủ nguyên tắc báo cáo khoa học trung thực, đồ án ghi nhận 5 giới hạn thực tế chưa được giải quyết triệt để trong phạm vi Đồ án I:
+\begin{enumerate}
+\item \textbf{Nút thắt 73\% dung lượng từ bảng embedding:} Do giữ nguyên bộ từ vựng đa ngữ 151.936 từ của Qwen3 ở độ chính xác 16-bit nặng 111,28 MB, toàn bộ các kỹ thuật lượng tử hóa 4-bit cho thân Linear chỉ giảm được tối đa 20,1\% tổng tham số của Mini-Qwen3.
+\item \textbf{Giới hạn của chế độ chạy PyTorch chuẩn đối với tốc độ và VRAM 4-bit:} Dự án chưa triển khai qua bộ máy suy luận chuyên dụng có nhân tính toán giải nén trực tiếp như Marlin trong vLLM hay định dạng GGUF của llama.cpp. Vì vậy, tốc độ sinh 4-bit trên mô hình 80M vẫn chậm hơn bản 16-bit ở mức 47--52 so với 72 tok/s, đồng thời \code{compressed-tensors} cần thêm 34,5 MB bộ nhớ đệm tạm.
+\item \textbf{Phạm vi miền dữ liệu và lỗi suy luận của mô hình nhỏ:} Huấn luyện trên TinyStories mới kiểm chứng năng lực ngôn ngữ tiếng Anh đơn giản. Khảo sát định tính 5 mẫu sinh ở Tuần 6 và Tuần 7 cho thấy dù mô hình đã giảm lỗi lặp cụm và biết chủ động kết câu bằng \code{<eos>}, thân mạng 21,64 triệu tham số vẫn còn rải rác lỗi nhầm lẫn nhân vật và câu nối logic chưa thật chặt.
+\item \textbf{Chi phí huấn luyện chưng cất trực tuyến cao:} Dù đã tối ưu quá trình tính hàm mất mát bằng \code{\_ChunkedDistillationLossFn} và \code{torch.compile}, chưng cất trực tuyến vẫn tốn khoảng 10,5 giờ trên NVIDIA L4, cao gấp 5,7 lần so với 1,9 giờ huấn luyện chuẩn ở Tuần 3, vì mỗi bước đều phải chạy suy luận qua Teacher 596 triệu tham số và tính phân phối xác suất trên toàn bộ 151.936 từ.
+\item \textbf{Thước đo đánh giá:} Bài đo định lượng hiện tập trung vào Perplexity trên 204.800 token của \code{val.bin} cùng hiệu năng phần cứng, chưa mở rộng sang các bộ chuẩn ngôn ngữ tổng quát như WikiText-2 hay suy luận trắc nghiệm như HellaSwag, ARC-Easy.
+\end{enumerate}
+
+\subsection{Kết luận tổng hợp Đồ án I}
+
+Đồ án đã hoàn thành đầy đủ lộ trình 8 tuần với hệ thống mã nguồn tái lập sạch vượt qua toàn bộ 37 kiểm thử tự động, 7 mô hình công khai đóng băng mã commit SHA và chuỗi bằng chứng thực nghiệm đáp ứng trọn vẹn các mục tiêu đề ra:
+\begin{itemize}
+\item Tự cài đặt chính xác Mini-Qwen3 đạt sai số cực đại 0,0 so với bản tham chiếu và xác lập bài toán thực nghiệm cân bằng 1-đối-1 giữa huấn luyện chuẩn với chưng cất tri thức.
+\item Làm rõ bản chất đánh đổi của 4 thuật toán PTQ cùng hiệu ứng quy mô giữa 80M và 0,6B, đồng thời phân tách rạch ròi giữa dung lượng đĩa, Loaded VRAM và Avg VRAM thực chạy.
+\item Chứng minh chưng cất nhãn mềm với nhiệt độ tối ưu $T=1{,}0, \alpha=0{,}5$ cải thiện bền vững ở mọi mốc đánh giá: giảm 0,110 điểm Perplexity, tiết kiệm 21,7\% lượng token huấn luyện và không phát sinh chi phí suy luận nhờ tối ưu hàm đạo hàm giải tích trên GPU L4.
+\item Khẳng định tổ hợp Distillation và 4-bit PTQ đẩy toàn bộ đường biên Pareto vượt mốc Base BF16 chưa nén, giảm 8,7 đến 9,3 lần bộ nhớ hoặc dung lượng và nhanh hơn 2,0 đến 2,8 lần so với Teacher, đồng thời chỉ rõ hai kỹ thuật hoạt động gần như độc lập để đưa ra khuyến nghị lựa chọn khách quan cho từng kịch bản triển khai.
+\end{itemize}
+
+\subsection{Hướng phát triển tiếp theo}
+
+Kế thừa trực tiếp các mốc đối chứng đã đóng băng của Đồ án I (Base BF16, Distilled BF16, Distilled GPTQ W4 và Distilled NF4), giai đoạn nghiên cứu tiếp theo có thể tập trung vào ba hướng thực nghiệm khả thi trên hạ tầng GPU cục bộ và Google Colab Pro:
+\begin{itemize}
+\item \textbf{Lượng tử hóa đồng thiết kế trong chưng cất (QAD / QAT nhẹ):} Thử nghiệm chèn mô phỏng lượng tử hóa W4A16 ngay trong quá trình chưng cất hoặc tinh chỉnh 10\% bước cuối so với mốc KD + GPTQ W4 hiện tại nhằm triệt tiêu phần tổn hao 0,052--0,075 điểm Perplexity; đồng thời áp dụng lưu sẵn top-$k$ xác suất của Teacher theo từng mảnh dữ liệu để giảm 3--4 lần chi phí GPU so với chưng cất trực tuyến.
+\item \textbf{Phá vỡ nút thắt 73\% dung lượng tầng embedding:} So sánh thực nghiệm ba kỹ thuật cắt tỉa từ vựng theo miền, phân rã ma trận hạng thấp $E \approx U V^\top$ và lượng tử hóa embedding 8-bit/4-bit lên các bản nén 4-bit hiện có nhằm hạ tổng kích thước mô hình xuống dưới 65 MB với mức đánh đổi Perplexity tối thiểu.
+\item \textbf{Mở rộng đánh giá đa miền và bộ máy suy luận hợp nhất:} Nâng quy mô thí nghiệm lên dữ liệu tổng quát (WikiText-2, HellaSwag, ARC-Easy qua \code{lm-evaluation-harness}) và đối chiếu tốc độ sinh thực tế (TTFT, Decode tok/s, VRAM) trên các nhân 4-bit hợp nhất như vLLM/Marlin và llama.cpp (GGUF) so với chế độ PyTorch chuẩn.
+\end{itemize}

@@ -25,18 +25,19 @@
 \usepackage{fancyhdr}
 \usepackage{listings}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta, positioning, shapes.geometric, fit, backgrounds}
-\usepackage[hidelinks,bookmarks=true,bookmarksopen=true]{hyperref}
+\usetikzlibrary{calc, arrows.meta, positioning, shapes.geometric, fit, backgrounds}
+\usepackage[bookmarks=true,bookmarksopen=true]{hyperref}
 
 % Tên nhãn tiếng Việt chuẩn
-\renewcommand{\contentsname}{Mục lục}
+\renewcommand{\contentsname}{\color{hustnavy}MỤC LỤC}
 \renewcommand{\figurename}{Hình}
 \renewcommand{\tablename}{Bảng}
 \renewcommand{\refname}{Tài liệu tham khảo}
 \renewcommand{\listfigurename}{Danh mục hình vẽ}
 \renewcommand{\listtablename}{Danh mục bảng biểu}
 
-% Bảng màu học thuật nhất quán (tham khảo đồ án mẫu SOICT)
+% Bảng màu học thuật nhất quán
+\definecolor{hustnavy}{RGB}{20,45,95}
 \definecolor{PrimaryTeal}{HTML}{176A59}
 \definecolor{DeepTeal}{HTML}{0F4C40}
 \definecolor{SlateInk}{HTML}{1E293B}
@@ -47,6 +48,14 @@
 \definecolor{InfoBorder}{HTML}{0E7490}
 \definecolor{WarnBg}{HTML}{FFFBEB}
 \definecolor{WarnBorder}{HTML}{D97706}
+
+% Màu liên kết học thuật: URL xanh navy đồng bộ HUST, tham chiếu nội bộ giữ màu đen
+\hypersetup{
+  colorlinks=true,
+  urlcolor=hustnavy,
+  linkcolor=black,
+  citecolor=black
+}
 
 % Căn chỉnh khoảng cách & danh sách gọn gàng
 \setstretch{1.15}
@@ -63,13 +72,13 @@
 \newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
 \newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
 
-% Đường dẫn ảnh gốc từ reports/latex/ -> outputs/
-\graphicspath{{../../outputs/}}
+% Đường dẫn ảnh gốc từ reports/latex/ -> outputs/ và assets/
+\graphicspath{{../../outputs/}{assets/}}
 
-% Hộp nhấn mạnh kết luận / lưu ý
+% Hộp nhấn mạnh học thuật tối giản (nền trắng, viền mảnh trung tính)
 \newcommand{\NoteBox}[1]{%
   \par\medskip\noindent
-  \fcolorbox{InfoBorder}{InfoBg}{%
+  \fcolorbox{CodeBorder}{white}{%
     \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
       \small\color{SlateInk}#1
     \end{minipage}%
@@ -78,14 +87,14 @@
 
 \newcommand{\WarnBox}[1]{%
   \par\medskip\noindent
-  \fcolorbox{WarnBorder}{WarnBg}{%
+  \fcolorbox{WarnBorder}{white}{%
     \begin{minipage}{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
       \small\color{SlateInk}#1
     \end{minipage}%
   }\par\medskip
 }
 
-% Chèn hình an toàn (tự kiểm tra tồn tại file ảnh)
+% Chèn hình an toàn (tự kiểm tra tồn tại file ảnh, chú thích nguồn đồng nhất Times New Roman)
 \newcommand{\SafeFigure}[5][0.92]{%
   \begin{figure}[H]
     \centering
@@ -96,12 +105,12 @@
         \begin{minipage}{0.88\linewidth}
           \vspace{0.4cm}\centering
           \textbf{[Chưa có tệp ảnh: \texttt{\detokenize{#2}}]}\\[0.15cm]
-          \small\color{MutedGray}Nguồn: \texttt{\detokenize{#5}}
+          \small\color{MutedGray}Nguồn: #5
           \vspace{0.4cm}
         \end{minipage}%
       }%
     }
-    \caption{#3 \textit{\footnotesize(Nguồn: \texttt{\detokenize{#5}})}}
+    \caption{#3 \textit{\footnotesize(Nguồn: #5)}}
     \label{#4}
   \end{figure}
 }
@@ -121,7 +130,7 @@
 % Header & Footer chuyên nghiệp
 \pagestyle{fancy}
 \fancyhf{}
-\fancyhead[L]{\footnotesize\color{MutedGray}IT3150 -- LLM Compression Lab (Quantization \& Distillation)}
+\fancyhead[L]{\footnotesize\color{MutedGray}IT3150 -- Quantization \& Distillation for LLM}
 \fancyhead[R]{\footnotesize\color{MutedGray}Báo cáo tổng kết Đồ án I}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.4pt}

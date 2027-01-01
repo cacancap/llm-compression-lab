@@ -1,0 +1,45 @@
+% !TEX root = ../main.tex
+\section{Cơ sở lý thuyết}
+
+Mục này tóm lược những nền tảng toán học cốt lõi được cài đặt trực tiếp trong mã nguồn dự án \code{src/llm\_compression\_lab/}, bám sát các công trình gốc về kiến trúc Transformer, lượng tử hóa và chưng cất tri thức.
+
+\subsection{Kiến trúc Transformer hiện đại chuẩn \code{Qwen3ForCausalLM}}
+
+Khác với kiến trúc GPT-2 đời cũ vốn dùng chuẩn hóa LayerNorm, mã hóa vị trí tuyệt đối và cơ chế chú ý đa đầu đầy đủ, kiến trúc \code{Qwen3ForCausalLM} thuộc họ Transformer giải mã \cite{vaswani2017attention} tích hợp bốn cải tiến chuẩn công nghiệp giúp huấn luyện ổn định và suy luận hiệu quả hơn \cite{qwen3tech}:
+
+\begin{itemize}
+\item \textbf{Pre-Norm bằng RMSNorm:} Thay vì phải tính cả giá trị trung bình lẫn phương sai như LayerNorm, RMSNorm chỉ chuẩn hóa đầu vào mỗi khối con theo căn bậc hai trung bình bình phương để giảm chi phí tính toán mà vẫn giữ ổn định biên độ tín hiệu:
+\[
+\mathrm{RMSNorm}(x) = \frac{x}{\sqrt{\frac{1}{D}\sum_{j=1}^{D} x_j^2 + \varepsilon}} \odot \gamma, \qquad \varepsilon = 10^{-6}.
+\]
+\item \textbf{Grouped-Query Attention (GQA) kết hợp RoPE và QK-Norm:} Cơ chế GQA cho phép $H_q$ đầu truy vấn dùng chung $H_{kv}$ cặp khóa--giá trị theo tỉ lệ 3:1, giúp cắt giảm 3 lần dung lượng bộ nhớ đệm KV-Cache khi sinh văn bản. Điểm nổi bật của Qwen3 là áp dụng thêm chuẩn hóa RMSNorm lên từng đầu $Q$ và $K$ trước khi xoay mã hóa vị trí tương đối RoPE, nhờ đó ngăn hiện tượng giá trị chú ý tăng vọt trong quá trình huấn luyện.
+\item \textbf{Causal Self-Attention:} Sử dụng mặt nạ tam giác trên mang giá trị $-\infty$ để bảo đảm tại vị trí $t$, mô hình chỉ được truy cập các token đứng trước hoặc tại vị trí đó ($j \le t$), tuyệt đối không nhìn thấy từ tương lai.
+\item \textbf{SwiGLU MLP và chia sẻ trọng số:} Khối truyền thẳng dùng cơ chế cổng phi tuyến $\mathrm{MLP}(x) = W_{\text{down}}\big(\mathrm{SiLU}(W_{\text{gate}} x) \odot (W_{\text{up}} x)\big)$ và bỏ hệ số tự do bias. Bên cạnh đó, tầng chiếu đầu ra \code{lm\_head} chia sẻ chung ma trận trọng số với bảng nhúng từ vựng \code{embed\_tokens}, giúp tránh nhân đôi 58,34 triệu tham số trên bộ từ vựng lớn.
+\end{itemize}
+
+\subsection{Post-Training Quantization (PTQ)}
+
+Về bản chất, lượng tử hóa chuyển ma trận trọng số số thực dấu phẩy động $W \in \mathbb{R}^{d_{\text{out}} \times d_{\text{in}}}$ sang tập giá trị số nguyên $b$-bit gọn nhẹ hơn. Để hạn chế sai số làm tròn, trọng số được chia thành từng nhóm $g$ phần tử liên tiếp, cố định $g = 128$ trong đồ án này, rồi gán hệ số co giãn $s$ và điểm dịch không $z$ riêng cho mỗi nhóm \cite{jacob2018quantization}:
+\[
+\widehat{W} = s \cdot \left(\mathrm{clamp}\!\left(\left\lfloor \frac{W}{s} \right\rceil + z,\; 0,\; 2^b - 1\right) - z\right).
+\]
+Đồ án thực nghiệm đối chứng 4 thuật toán đại diện cho 3 triết lý thiết kế khác nhau:
+\begin{enumerate}
+\item \textbf{LLM.int8() -- 8-bit không cần dữ liệu hiệu chuẩn \cite{dettmers2022int8}:} Thuật toán tự động tách riêng một số ít chiều kích hoạt có giá trị ngoại lai rất lớn để tính ở 16-bit, còn phần lớn ma trận được nhân ở dạng số nguyên 8-bit. Nhờ đó chất lượng hầu như không suy giảm, nhưng phát sinh chi phí tách và ghép ngoại lai làm chậm tốc độ chạy.
+\item \textbf{NF4 kết hợp lượng tử hóa hai tầng -- 4-bit không cần dữ liệu hiệu chuẩn \cite{dettmers2023qlora}:} Vì trọng số mạng nơ-ron thường phân bố gần theo hình chuông chuẩn $\mathcal{N}(0,1)$, NF4 đặt 16 mức rời rạc dày hơn quanh giá trị 0 thay vì chia khoảng đều. Thuật toán còn nén tiếp các hằng số co giãn $s$ một lần nữa để tiết kiệm thêm bộ nhớ thực chạy.
+\item \textbf{GPTQ W4A16 -- 4-bit có hiệu chuẩn bằng thông tin bậc hai \cite{frantar2022gptq}:} Thuật toán đưa một tập mẫu nhỏ đi qua mô hình rồi tìm ma trận nén $\widehat{W}$ sao cho đầu ra từng tầng sai khác ít nhất theo bài toán tối ưu $\min_{\widehat{W}} \| W X - \widehat{W} X \|_2^2$. Sau mỗi lần làm tròn một cột trọng số sang 4-bit, GPTQ dùng nghịch đảo ma trận Hessian $H^{-1} = (2 X X^\top + \lambda I)^{-1}$ để điều chỉnh các cột chưa nén còn lại nhằm bù đắp sai số vừa sinh ra.
+\item \textbf{AWQ W4A16\_ASYM -- 4-bit có hiệu chuẩn theo độ quan trọng kênh \cite{lin2023awq}:} Dựa trên quan sát chỉ khoảng 1\% kênh trọng số gắn với giá trị kích hoạt lớn là thực sự trọng yếu, AWQ nhân phóng đại các kênh này bằng hệ số $s_j$ trước khi làm tròn rồi chia ngược lại cho đầu vào theo biến đổi tương đương $(W \cdot \mathrm{diag}(s))(\mathrm{diag}(s)^{-1} X)$. Cách làm này bảo vệ các kênh trọng yếu mà không cần tách nhánh phần cứng phức tạp như LLM.int8().
+\end{enumerate}
+
+\subsection{Chưng cất tri thức nhãn mềm (Soft-Label Knowledge Distillation)}
+
+Theo khung lý thuyết của Hinton và cộng sự \cite{hinton2015distilling}, với chuỗi đầu vào $x$ gồm $N = B \times L$ vị trí token, mô hình Teacher đã đóng băng xuất điểm dự đoán logits $z_{T,i} \in \mathbb{R}^V$ và Student xuất $z_{S,i} \in \mathbb{R}^V$ trên cùng bộ từ vựng $V = 151.936$ từ. Tham số nhiệt độ $T > 0$ đóng vai trò điều chỉnh độ mềm của phân phối xác suất trước khi truyền tri thức:
+\[
+p_{T,i}^{(T)} = \mathrm{softmax}\!\left(\frac{z_{T,i}}{T}\right), \qquad p_{S,i}^{(T)} = \mathrm{softmax}\!\left(\frac{z_{S,i}}{T}\right).
+\]
+Hàm mất mát tổng kết hợp hai thành phần theo trọng số $\alpha$: độ lệch Forward KL-Divergence ép Student bám sát phân phối mềm của Teacher, có nhân thêm hệ số $T^2$ để giữ ổn định độ lớn gradient khi thay đổi $T$, cùng hàm Cross-Entropy tiêu chuẩn trên nhãn đúng $y$:
+\begin{equation}
+\mathcal{L}_{\mathrm{total}} = \alpha \cdot \underbrace{T^2 \cdot \frac{1}{N}\sum_{i=1}^{N} \mathrm{KL}\!\left(p_{T,i}^{(T)} \,\Big\|\, p_{S,i}^{(T)}\right)}_{\mathcal{L}_{\mathrm{KD}}} + (1 - \alpha) \cdot \mathcal{L}_{\mathrm{CE}}(z_S, y).
+\label{eq:kd_loss}
+\end{equation}
+Khác với nhãn cứng chỉ cho biết duy nhất một từ đúng tại mỗi vị trí, phân phối mềm $p_T^{(T)}$ còn truyền tải tri thức ẩn về mức độ tương đồng ngữ nghĩa giữa các từ ứng viên, giúp Student nhỏ hội tụ nhanh và khái quát hóa tốt hơn. Tuy vậy, thực nghiệm Tuần 6 sẽ chỉ ra rằng với bộ từ vựng rất lớn như $V = 151.936$, việc tăng $T$ quá cao có thể phản tác dụng vì làm loãng xác suất sang đuôi hàng trăm nghìn từ ngoài miền dữ liệu.

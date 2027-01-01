@@ -1,0 +1,50 @@
+% !TEX root = ../main.tex
+\section{Bài toán, mục tiêu và lộ trình thực nghiệm}
+
+\subsection{Bối cảnh và động lực nghiên cứu}
+
+Các mô hình ngôn ngữ lớn (LLM) dựa trên kiến trúc Transformer mang lại chất lượng sinh văn bản vượt trội nhưng đòi hỏi dung lượng bộ nhớ GPU và băng thông truy xuất rất lớn. Trên phần cứng phổ thông hoặc thiết bị biên có bộ nhớ đồ họa từ 8 đến 24 GB VRAM, việc chạy trực tiếp các mô hình lớn ở độ chính xác 16-bit gặp ba rào cản chính: dung lượng lưu trữ nặng, tốc độ sinh token bị nghẽn bởi băng thông bộ nhớ và chi phí vận hành cao.
+
+Hai hướng tiếp cận nén mô hình phổ biến và bổ trợ cho nhau gồm:
+\begin{itemize}
+\item \textbf{Post-Training Quantization (PTQ):} Giảm độ rộng bit biểu diễn trọng số từ 16-bit xuống 8-bit hoặc 4-bit sau khi huấn luyện xong mà không cần huấn luyện lại toàn bộ mô hình, giúp cắt giảm trực tiếp dung lượng lưu trữ và VRAM.
+\item \textbf{Knowledge Distillation (KD):} Chuyển giao phân phối xác suất đầu ra, thường gọi là nhãn mềm, từ một mô hình Teacher lớn sang mô hình Student gọn nhẹ hơn. Cách này giúp nâng cao chất lượng ngôn ngữ mà không tăng thêm tham số hay độ trễ nào lúc suy luận.
+\end{itemize}
+
+\subsection{Mục tiêu và phạm vi thực nghiệm}
+
+Thay vì chỉ cài đặt rời rạc từng công cụ, đồ án triển khai chuỗi thực nghiệm khép kín xoay quanh ba mục tiêu trọng tâm:
+\begin{enumerate}
+\item \textbf{Xây dựng mô hình nền có kiểm soát:} Tự cài đặt từ đầu một mô hình ngôn ngữ nhỏ theo kiến trúc Transformer hiện đại và huấn luyện mô hình cơ sở làm mốc đối chứng thống nhất.
+\item \textbf{Đánh giá độc lập PTQ và Knowledge Distillation:} Đo đạc định lượng sự đánh đổi giữa chất lượng ngôn ngữ, dung lượng bộ nhớ và tốc độ suy luận. Chất lượng ngôn ngữ được đánh giá qua chỉ số Perplexity, đại diện cho mức độ bất ngờ khi mô hình dự đoán từ tiếp theo nên giá trị càng thấp càng tốt. Đồ án so sánh các thuật toán lượng tử hóa trên mô hình nhỏ với mô hình lớn hơn, đồng thời kiểm chứng hiệu quả chưng cất nhãn mềm trong cùng ngân sách huấn luyện.
+\item \textbf{Khảo sát tổ hợp KD và PTQ để rút ra kết luận thực tế:} Phân tích mức độ tương tác khi lượng tử hóa mô hình đã chưng cất, đối chiếu khách quan với phương án chỉ nén mô hình lớn để xác định cấu hình phù hợp cho từng ràng buộc tài nguyên.
+\end{enumerate}
+
+\subsection{Chuỗi thực nghiệm 8 tuần và mô hình triển khai kết hợp}
+
+Đồ án triển khai theo mô hình kết hợp giữa máy cá nhân và nền tảng đám mây. Máy cục bộ dùng GPU RTX 4060 Laptop 8 GB để lập trình, kiểm thử nhanh và hậu xử lý biểu đồ, báo cáo; Google Colab dùng GPU NVIDIA L4 22 GB đảm nhiệm toàn bộ huấn luyện, lượng tử hóa, chưng cất và đo hiệu năng trên cùng chuẩn phần cứng. Dữ liệu và các tệp trọng số dung lượng lớn được tách khỏi mã nguồn Git, lưu trữ riêng trên Google Drive và Hugging Face Hub.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.45cm and 0.55cm,
+    box/.style={rectangle, rounded corners=3pt, draw=SlateInk!60, thick, fill=CodeBg,
+                text width=2.55cm, minimum height=1.25cm, align=center, font=\footnotesize},
+    hi/.style={rectangle, rounded corners=3pt, draw=hustnavy, thick, fill=white,
+               text width=2.55cm, minimum height=1.25cm, align=center, font=\footnotesize},
+    arr/.style={-{Stealth[length=2.2mm]}, thick, SlateInk}
+]
+\node[box] (w1) {\textbf{Tuần 1}\\Hugging Face \&\\suy luận GPT-2};
+\node[box, right=of w1] (w23) {\textbf{Tuần 2--3}\\Mini-Qwen3 80M\\huấn luyện 301,5M token};
+\node[box, right=of w23] (w45) {\textbf{Tuần 4--5}\\PTQ 4 phương pháp\\benchmark \& quy mô};
+\node[hi, right=of w45] (w67) {\textbf{Tuần 6--7}\\KD 0,6B$\to$80M\\tổ hợp 12 mô hình};
+\node[hi, right=of w67] (w8) {\textbf{Tuần 8}\\Báo cáo tổng kết\\\& tái lập kết quả};
+
+\draw[arr] (w1) -- (w23);
+\draw[arr] (w23) -- (w45);
+\draw[arr] (w45) -- (w67);
+\draw[arr] (w67) -- (w8);
+\end{tikzpicture}
+\caption{Chuỗi thực nghiệm khép kín 8 tuần của dự án LLM Compression Lab.}
+\label{fig:roadmap}
+\end{figure}

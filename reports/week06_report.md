@@ -38,7 +38,7 @@ $$\mathcal{L}_{\mathrm{total}} = \alpha \cdot \mathcal{L}_{\mathrm{KD}} + (1 - \
 - **Tối ưu kỹ thuật nổi bật trên NVIDIA L4 (`V = 151,936`):**
   - Cài đặt `_ChunkedDistillationLossFn(torch.autograd.Function)` trong [distill.py](../src/llm_compression_lab/distill.py) tính đồng thời loss và gradient giải tích $\frac{1}{N}[\alpha T (p_S^{(T)} - p_T^{(T)}) + (1-\alpha)(p_S^{(1)} - \mathbf{e}_y)]$ hoàn toàn ở `fp32` theo từng lát `chunk_tokens = 1024` rồi ép về `bf16` — loại bỏ hoàn toàn backward recomputation (tăng tốc **~2.0×** trên L4 ngay cả khi chưa compile, và ở $T = 1.0$ chỉ tính `softmax` Student đúng 1 lần).
   - Bật `torch.compile` cho cả Student (`raw_student` tách riêng) lẫn Teacher đóng băng (`use_cache=False`), kết hợp nạp checkpoint resume qua CPU (`map_location="cpu"` + `del ckpt`), giải phóng `logits` sau `.backward()` và lọc sạch `step > resume_step` trong CSV khi `--resume`.
-- **Bảng truy vết mô hình đóng băng trên Hugging Face Hub Private:**
+- **Bảng truy vết mô hình đóng băng trên Hugging Face Hub (Public):**
 
 | Vai trò | HF Hub Repository | Commit SHA (`revision`) | Tham số | Val PPL (`204.8k` tok) |
 | :--- | :--- | :--- | :---: | :---: |
@@ -154,6 +154,6 @@ Sau khi nạp lại độc lập `best_hf` qua `AutoModelForCausalLM.from_pretra
 - **Checklist Tuần 6 (theo `docs/roadmap_8_weeks.md`):**
   - [x] Script chạy ổn định, loss hữu hạn, gradient cập nhật Student mà không cập nhật Teacher.
   - [x] Thử nghiệm nhỏ (4 cấu hình Pilot) trước khi chốt siêu tham số `(T=1.0, α=0.5)`.
-  - [x] Lưu checkpoint Student (`b0c78ca9...`) & Teacher (`e6fdcef7...`) trên HF Hub Private và giải thích rõ thông tin soft-label cung cấp.
+  - [x] Lưu checkpoint Student (`b0c78ca9...`) & Teacher (`e6fdcef7...`) trên Hugging Face Hub (Public) và giải thích rõ thông tin soft-label cung cấp.
 - **Đầu vào sẵn sàng cho Tuần 7 (Kết hợp Distillation + Quantization):**
   - Lượng tử hóa `cacancap/mini-qwen3-80m-student-distilled-v1` (`b0c78ca9...`) bằng `GPTQ W4` và `BnB NF4` (cùng 256 mẫu calibration từ `train.bin` như Tuần 4), sau đó benchmark toàn bộ 4 nhóm Student (`Base BF16`, `Base Quant`, `Distilled BF16`, `Distilled Quant`) cùng mốc tham chiếu Teacher fine-tuned (`e6fdcef7...`) bằng chính `scripts/benchmark_models.py` của Tuần 5 trên NVIDIA L4.

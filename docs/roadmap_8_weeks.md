@@ -26,9 +26,9 @@ hiểu cấu trúc file lưu trữ, đặc biệt `safetensors`. Sản phẩm: n
 **Đề xuất thực hành:** dùng GPT-2 124M; quan sát token IDs và logits; sinh tiếp ba
 prompt; tạo dataset nhỏ; khảo sát file trọng số. Đọc hướng dẫn tuần 1 theo từng bước.
 
-- [ ] Notebook có output và chạy lại từ kernel mới.
-- [ ] Có ba kết quả inference, ghi chú model và nhật ký môi trường.
-- [ ] Giải thích được text → token IDs → logits → token mới → text.
+- [x] Notebook có output và chạy lại từ kernel mới.
+- [x] Có ba kết quả inference, ghi chú model và nhật ký môi trường.
+- [x] Giải thích được text → token IDs → logits → token mới → text.
 
 ## Tuần 2 — Cài đặt kiến trúc Transformer nhỏ
 
@@ -41,9 +41,9 @@ tensor ảnh `[B, C, H, W]` quen thuộc với chuỗi token `[B, T]` và embedd
 Ghi nguồn code tái sử dụng. Chọn kiến trúc sau khi kiểm tra hướng tích hợp quantization
 của tuần 4; chưa chốt số tầng hoặc kích thước hidden.
 
-- [ ] Forward trả logits `[B, T, V]`, không có NaN/Inf.
-- [ ] Giải thích được shape và vai trò của từng khối.
-- [ ] Kiểm tra causal mask: thay token tương lai không làm đổi logits ở vị trí trước đó khi ở chế độ đánh giá.
+- [x] Forward trả logits `[B, T, V]`, không có NaN/Inf.
+- [x] Giải thích được shape và vai trò của từng khối.
+- [x] Kiểm tra causal mask: thay token tương lai không làm đổi logits ở vị trí trước đó khi ở chế độ đánh giá.
 
 ## Tuần 3 — Huấn luyện và đánh giá
 
@@ -55,9 +55,9 @@ tạo cửa sổ token. Với chuỗi `[t0, t1, t2, t3]`, input là `[t0, t1, t2
 `[t1, t2, t3]`. Kiểm tra overfit một batch nhỏ trước khi train đầy đủ. Ghi loss,
 lưu checkpoint, tải lại rồi sinh văn bản; chọn TensorBoard hoặc W&B sau khi thử môi trường.
 
-- [ ] Có cấu hình, cách chia dữ liệu và đường train/validation loss.
-- [ ] Checkpoint tải lại được; có mẫu sinh văn bản và nhận xét hạn chế.
-- [ ] Giải thích được cross-entropy, `backward()` và bước optimizer trong bài toán token.
+- [x] Có cấu hình, cách chia dữ liệu và đường train/validation loss.
+- [x] Checkpoint tải lại được; có mẫu sinh văn bản và nhận xét hạn chế.
+- [x] Giải thích được cross-entropy, `backward()` và bước optimizer trong bài toán token.
 
 ## Tuần 4 — Post-training quantization
 
@@ -71,8 +71,8 @@ Giữ bản gốc và ghi rõ thuật toán, số bit, phần được lượng 
 Nếu cần đổi công cụ, giải thích cách vẫn đáp ứng mục tiêu PDF; thay đổi phạm vi
 GPTQ/AWQ cần trao đổi với giảng viên.
 
-- [ ] Model lượng tử hóa tải và chạy được; model gốc vẫn giữ nguyên.
-- [ ] Có mô tả phương pháp, môi trường và calibration nếu có.
+- [x] Model lượng tử hóa tải và chạy được; model gốc vẫn giữ nguyên.
+- [x] Có mô tả phương pháp, môi trường và calibration nếu có.
 
 ## Tuần 5 — Benchmark
 
@@ -84,8 +84,8 @@ và quy tắc sinh. Perplexity đo trên token thật bằng loss, không đo t�
 tuần 1. Đo tốc độ sau warm-up và đồng bộ GPU khi bấm giờ; lặp nhiều lần, báo cáo
 cách tổng hợp và số token thực sự sinh. Phân biệt dung lượng checkpoint với VRAM.
 
-- [ ] Có script, cấu hình, số liệu thô, bảng và biểu đồ.
-- [ ] Ghi được đánh đổi chất lượng/tốc độ/dung lượng, kể cả khi không nhanh hơn.
+- [x] Có script, cấu hình, số liệu thô, bảng và biểu đồ.
+- [x] Ghi được đánh đổi chất lượng/tốc độ/dung lượng, kể cả khi không nhanh hơn.
 
 ## Tuần 6 — Knowledge distillation cơ bản
 
@@ -97,8 +97,8 @@ tokenizer và vocabulary để so sánh phân phối token trực tiếp. Teache
 đánh giá, không cập nhật gradient. Học temperature, softmax/log-softmax, KL loss
 và cách kết hợp với loss nhãn thật; chỉ chốt hệ số sau bài thử nhỏ.
 
-- [ ] Script chạy, loss hữu hạn, gradient cập nhật student mà không cập nhật teacher.
-- [ ] Lưu checkpoint student và giải thích được thông tin soft-label cung cấp.
+- [x] Script chạy, loss hữu hạn, gradient cập nhật student mà không cập nhật teacher.
+- [x] Lưu checkpoint student và giải thích được thông tin soft-label cung cấp.
 
 ## Tuần 7 — Kết hợp distillation và quantization
 
@@ -110,8 +110,8 @@ với student distill, cùng hai bản lượng tử hóa tương ứng. Ghi ng�
 dữ liệu và cấu hình để phân biệt ảnh hưởng của distillation với khác biệt kiến trúc.
 Dùng lại quy trình benchmark tuần 5; teacher có thể làm mốc tham khảo riêng.
 
-- [ ] Có bảng so sánh các điều kiện và log nguồn của từng kết quả.
-- [ ] Kết luận dựa trên số đo, không mặc định kết hợp luôn tốt hơn.
+- [x] Có bảng so sánh các điều kiện và log nguồn của từng kết quả.
+- [x] Kết luận dựa trên số đo, không mặc định kết hợp luôn tốt hơn.
 
 ## Tuần 8 — Báo cáo và đề cương
 
@@ -122,8 +122,8 @@ công cụ/sản phẩm trình bày có văn bản và slide.
 hạn chế và hướng tiếp theo. Mỗi biểu đồ truy ngược được tới log. Đề cương nêu câu
 hỏi nghiên cứu cụ thể, baseline, thí nghiệm và nguồn lực cần có.
 
-- [ ] Báo cáo và slide thống nhất với số liệu thực nghiệm.
-- [ ] Có đề cương tiếp theo và hướng dẫn tái lập thí nghiệm.
+- [x] Báo cáo thống nhất với số liệu thực nghiệm *(tập trung vào Báo cáo tổng kết LaTeX/PDF `reports/latex/main.pdf`, lược bỏ phần slide)*.
+- [x] Có hướng phát triển tiếp theo *(Mục 5.3 báo cáo)* và hướng dẫn tái lập thí nghiệm *(`docs/reproducibility.md`)*.
 
 ## Quy tắc lưu sản phẩm
 

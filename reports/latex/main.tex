@@ -1,0 +1,36 @@
+% !TEX program = xelatex
+\documentclass[12pt,a4paper]{article}
+
+\input{preamble}
+
+\begin{document}
+
+% Trang bìa chuẩn Đại học Bách khoa Hà Nội
+\input{sections/00_cover}
+
+% Phần Mục lục đánh số La Mã
+\pagenumbering{roman}
+\setcounter{page}{1}
+\tableofcontents
+\clearpage
+
+% Nội dung chính đánh số Ả Rập
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{sections/01_introduction}
+
+\input{sections/02_theory}
+
+\clearpage
+\input{sections/03_methodology}
+
+\clearpage
+\input{sections/04_experiments}
+
+\clearpage
+\input{sections/05_discussion_and_conclusion}
+
+\clearpage
+\input{sections/06_references}
+
+\end{document}

@@ -1,0 +1,83 @@
+% !TEX root = ../main.tex
+\section{Thiết kế hệ thống, dữ liệu và giao thức thực nghiệm}
+
+\subsection{Thiết kế kiến trúc Student Mini-Qwen3 (\texorpdfstring{$\sim$}{~}80M)}
+
+Để đáp ứng đồng thời hai yêu cầu là lượng tử hóa theo nhóm 128 phần tử ở Tuần 4, 7 và chưng cất tri thức trực tiếp từ Teacher Qwen/Qwen3-0.6B-Base ở Tuần 6 mà không cần ánh xạ lại từ vựng, mô hình Student \code{MiniQwen3ForCausalLM} được thiết kế với các thông số tổng hợp ở Bảng~\ref{tab:mini_qwen3_arch}.
+
+\begin{table}[H]
+\centering
+\caption{Thông số kiến trúc Mini-Qwen3 ($\sim$80M) và lý do kỹ thuật}
+\label{tab:mini_qwen3_arch}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{L{4.2cm} C{2.3cm} L{8.2cm}}
+\toprule
+\textbf{Tham số} & \textbf{Giá trị} & \textbf{Lý do thiết kế} \\
+\midrule
+\code{vocab\_size} & 151.936 & Khớp tuyệt đối tokenizer Qwen/Qwen3-0.6B-Base cho KD trực tiếp \\
+\code{hidden\_size} ($D$) & 384 & Chia hết cho 128 ($3 \times 128$), tương thích nhóm $g=128$ của GPTQ/AWQ \\
+\code{num\_hidden\_layers} ($L$) & 10 & Gồm 70 lớp Linear thân Transformer, chiếm 21,64 triệu tham số (27,05\%) \\
+\code{num\_attention\_heads} ($H_q$) & 6 & Khớp chiều ẩn $H_q \times d_{\text{head}} = 6 \times 64 = 384$ \\
+\code{num\_key\_value\_heads} ($H_{kv}$) & 2 & GQA tỉ lệ 3:1, tổng chiều KV bằng 128 nên chia hết cho 128 \\
+\code{intermediate\_size} & 1.536 & Khối SwiGLU MLP có $12 \times 128$ chiều, tối ưu cho Tensor Core và nén nhóm \\
+\code{max\_position\_embeddings} & 512 & Độ dài ngữ cảnh gọn, phù hợp VRAM L4 khi tính logits $V=151.936$ \\
+\code{tie\_word\_embeddings} & True & Chia sẻ \code{embed\_tokens} và \code{lm\_head}, chiếm 58,34 triệu tham số (72,95\%) \\
+\midrule
+\textbf{Tổng tham số duy nhất} & \textbf{79.979.648} & Xuất và nạp chuẩn safetensors tương thích \code{AutoModelForCausalLM} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Dữ liệu TinyStories, kỷ luật tách tập và hiệu chuẩn}
+
+Toàn bộ thí nghiệm từ Tuần 3 đến Tuần 7 sử dụng bộ dữ liệu truyện ngắn tiếng Anh TinyStories từ kho \code{roneneldan/TinyStories} theo giấy phép CDLA-Sharing-1.0 \cite{eldan2023tinystories}. Dữ liệu được tách từ một lần duy nhất bằng tokenizer của Qwen/Qwen3-0.6B-Base và lưu sẵn thành mảng nhị phân \code{np.uint32} để tái sử dụng nhất quán qua các tuần:
+\begin{itemize}
+\item \textbf{Tách tập nghiêm ngặt trước khi cắt đoạn:} Tập huấn luyện gồm 2.119.719 truyện tương ứng 453.271.091 token, còn tập đánh giá độc lập gồm 21.990 truyện tương ứng 4.563.985 token. Các truyện được nối liền nhau bằng mã kết thúc \code{eos\_token\_id = 151643} rồi cắt thành từng đoạn dài 512 token; trên mỗi đoạn, mô hình nhận 512 token đầu vào $[t_0 \dots t_{511}]$ để học dự đoán dãy dịch phải $[t_1 \dots t_{512}]$.
+\item \textbf{Tập hiệu chuẩn cố định và không rò rỉ dữ liệu:} Hệ thống trích cố định 256 đoạn đầu từ tệp \code{train.bin}, tương đương 131.072 token, làm tập hiệu chuẩn dùng chung cho cả GPTQ W4 lẫn AWQ W4 ở Tuần 4 và Tuần 7. Quy tắc này bảo đảm tập đánh giá không bao giờ lọt vào bước nén mô hình.
+\item \textbf{Chuẩn đánh giá Perplexity thống nhất:} Mọi giá trị val loss và val PPL từ Tuần 3 đến Tuần 7 đều được tính bằng hàm Cross-Entropy ở độ chính xác float32 trên cùng 204.800 token đầu tiên của tệp \code{val.bin}, tương ứng 400 đoạn dài 512 token.
+\end{itemize}
+
+\subsection{Môi trường triển khai, tối ưu kỹ thuật và kiểm soát công bằng}
+
+Toàn bộ các phép huấn luyện, nén và đo hiệu năng được thực hiện thống nhất trên một môi trường Google Colab Pro dùng GPU NVIDIA L4 dung lượng 22,03 GB với CUDA 13.0, PyTorch 2.14.1, Transformers 5.24.1, bitsandbytes 0.51.0 và llmcompressor 0.16.0. Quá trình triển khai giải quyết ba bài toán kỹ thuật trọng tâm phát sinh từ bộ từ vựng rất lớn gồm 151.936 từ:
+
+\begin{enumerate}
+\item \textbf{Lựa chọn thư viện lượng tử hóa tương thích Qwen3:} Bước kiểm tra sớm ở Tuần 2 xác nhận hai thư viện quen thuộc trước đây là AutoGPTQ và AutoAWQ đã ngừng bảo trì và không tương thích với kiến trúc \code{Qwen3ForCausalLM} có tầng chuẩn hóa QK-Norm. Đồ án chuyển sang dùng llmcompressor thuộc dự án vLLM, hỗ trợ đầy đủ cả GPTQ lẫn AWQ, cho phép lưu tệp trọng số nén thực sự xuống đĩa và giữ nguyên liên kết chia sẻ trọng số giữa tầng nhúng với tầng đầu ra.
+\item \textbf{Tối ưu bộ nhớ và tốc độ cho hàm mất mát chưng cất:} Ở Tuần 6, kích thước từ vựng hơn 151 nghìn từ khiến riêng hai bảng điểm đầu ra $z_S, z_T \in \mathbb{R}^{2048 \times 151936}$ của Teacher và Student cho một bước nhỏ đã chiếm hơn 1,24 GiB VRAM. Nếu áp dụng kỹ thuật tiết kiệm bộ nhớ mặc định là gradient checkpointing, GPU phải tính lại phép chuẩn hóa xác suất hai lần làm tốc độ trên L4 giảm xuống còn 3.720 tok/s. Để tháo nút thắt này, đồ án tự cài đặt hàm \code{\_ChunkedDistillationLossFn} chia chuỗi thành từng lát 1.024 token và tính đồng thời hàm mất mát lẫn đạo hàm giải tích trực tiếp ở độ chính xác float32:
+\[
+\frac{\partial \mathcal{L}_{\mathrm{total}}}{\partial z_{S,i}} = \frac{1}{N}\Big[\alpha\, T \big(p_{S,i}^{(T)} - p_{T,i}^{(T)}\big) + (1 - \alpha)\big(p_{S,i}^{(1)} - \mathbf{e}_{y_i}\big)\Big].
+\]
+Đặc biệt khi $T = 1{,}0$, phép softmax của Student chỉ cần tính một lần cho cả hai thành phần mất mát trước khi ép kết quả về bfloat16. Cách tối ưu này giúp tốc độ tăng gấp đôi lên 7.340 tok/s ở chế độ chạy thường, đạt khoảng 7.960 tok/s khi bật biên dịch đồ thị \code{torch.compile} cho cả hai mô hình, đồng thời giữ bộ nhớ đỉnh chỉ ở mức 9,19 GiB.
+\item \textbf{Bảo đảm đối chứng công bằng và quy trình đo không nhiễu:} Để so sánh sòng phẳng giữa học chuẩn ở Tuần 3 và chưng cất ở Tuần 6C, cả hai mô hình dùng chung hạt giống khởi tạo 42, chung bộ chia lô cố định \code{DeterministicChunkBatcher}, huấn luyện đúng 4.600 bước tương ứng 301.465.600 token và dùng chung lịch giảm tốc độ học cosine từ $6\times 10^{-4}$ xuống $6\times 10^{-5}$ với 200 bước khởi động. \\
+Khi đo hiệu năng ở Tuần 5 và Tuần 7, mọi lớp không lượng tử hóa đều được nạp ở định dạng bfloat16 và bộ nhớ GPU được giải phóng sạch giữa từng mô hình. Mỗi cấu hình chạy 2 lượt khởi động rồi lấy trung bình 5 lượt bấm giờ có đồng bộ GPU cho cả tác vụ xử lý ngữ cảnh $8 \times 512$ token lẫn tác vụ sinh tiếp 128 token mới ở $B=1$ và $B=8$. Riêng bộ nhớ trung bình khi sinh văn bản (Avg VRAM) được lấy mẫu trên một lượt chạy tách biệt để không ảnh hưởng tới phép đo tốc độ.
+\end{enumerate}
+
+\subsection{Bảng truy vết 7 mô hình trên Hugging Face Hub}
+
+Toàn bộ kết quả định lượng trong Mục~\ref{sec:experiments} đều xuất phát từ 7 checkpoint đã được công khai và đóng băng mã commit SHA dưới tài khoản \href{https://huggingface.co/cacancap}{\code{cacancap}} trên Hugging Face Hub (Bảng~\ref{tab:hf_registry}).
+
+\begin{table}[H]
+\centering
+\caption{Danh mục 7 checkpoint đóng băng công khai trên Hugging Face Hub}
+\label{tab:hf_registry}
+\begin{adjustbox}{max width=\linewidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{L{4.7cm} L{6.6cm} C{1.6cm} C{1.5cm} R{1.3cm}}
+\toprule
+\textbf{Vai trò (Tuần)} & \textbf{Kho lưu trữ (\code{cacancap/...})} & \textbf{Commit SHA} & \textbf{Đĩa (MB)} & \textbf{Val PPL} \\
+\midrule
+Base Student BF16 (week3) & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-base-v1}{\code{mini-qwen3-80m-student-base-v1}} & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-base-v1/tree/4d54f659cc157e45a4334ca87c5fabba8beb0b37}{\code{4d54f659}} & 305,11\textsuperscript{*} & 4,4318 \\
+Base GPTQ W4 (week4) & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-base-gptq-w4}{\code{mini-qwen3-80m-student-base-gptq-w4}} & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-base-gptq-w4/tree/02ff9dc1bf03b7bdfb71d201c40c37a9d6d5aaeb}{\code{02ff9dc1}} & 121,96 & 4,4832 \\
+Base AWQ W4 (week4) & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-base-awq-w4}{\code{mini-qwen3-80m-student-base-awq-w4}} & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-base-awq-w4/tree/c082093a14bff8479394a235da1fc2099ffc0f82}{\code{c082093a}} & 122,05 & 4,5024 \\
+Teacher FT BF16 (week6a) & \href{https://huggingface.co/cacancap/qwen3-0.6b-teacher-tinystories-v1}{\code{qwen3-0.6b-teacher-tinystories-v1}} & \href{https://huggingface.co/cacancap/qwen3-0.6b-teacher-tinystories-v1/tree/e6fdcef7085d29a7daaeb31d392cc64f6fae6c4a}{\code{e6fdcef7}} & 1.136,91 & 3,8951 \\
+Distilled Student BF16 (week6c) & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-distilled-v1}{\code{mini-qwen3-80m-student-distilled-v1}} & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-distilled-v1/tree/b0c78ca9f8a66f2bb166f963ee35f0da8c5a172b}{\code{b0c78ca9}} & 305,11\textsuperscript{*} & 4,3218 \\
+Distilled GPTQ W4 (week7a) & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-distilled-gptq-w4}{\code{mini-qwen3-80m-student-distilled-gptq-w4}} & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-distilled-gptq-w4/tree/e3c29fbac59c0dd8e9c8fa2a6e7d3361e21b9745}{\code{e3c29fba}} & 121,96 & 4,3735 \\
+Distilled AWQ W4 (week7a) & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-distilled-awq-w4}{\code{mini-qwen3-80m-student-distilled-awq-w4}} & \href{https://huggingface.co/cacancap/mini-qwen3-80m-student-distilled-awq-w4/tree/66a419d37a0a1e76565b38175035c9d21ef78c5a}{\code{66a419d3}} & 122,05 & 4,3971 \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\vspace{2pt}
+{\footnotesize\textit{\textsuperscript{*}Hai bản Student gốc được lưu từ trọng số chủ fp32 nặng 305,11 MB trên đĩa và nạp lên GPU ở bfloat16 chỉ còn 152,55 MB. Các bản BnB INT8 và NF4 lượng tử hóa trực tiếp lúc nạp từ hai checkpoint gốc tương ứng.}}
+\end{table}

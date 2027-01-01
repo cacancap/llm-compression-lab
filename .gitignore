@@ -42,3 +42,16 @@ wandb/
 *.log
 Thumbs.db
 .DS_Store
+
+# LaTeX auxiliary build files (keep compiled main.pdf)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.xdv

@@ -1,9 +1,12 @@
-# Khóa phiên bản sau khi xác nhận môi trường thực nghiệm.
+# Danh sách gói nền tảng cho môi trường local (Windows/CUDA).
+# Phiên bản đã kiểm chứng chi tiết cho cả Local và Google Colab Pro xem tại docs/reproducibility.md.
 torch
 transformers
 datasets
 tokenizers
 safetensors
 huggingface-hub
+numpy
+matplotlib
 jupyterlab
 ipykernel

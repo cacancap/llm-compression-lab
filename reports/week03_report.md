@@ -37,7 +37,7 @@ Huấn luyện từ đầu (from scratch) kiến trúc `Mini-Qwen3 (~80M)` chu�
   - GPU: `NVIDIA L4` (24 GB VRAM) trên Google Colab Pro.
   - Tổng thời gian: `6,845.2` giây (~1 giờ 54 phút 05 giây), tốc độ ổn định `~45,500–45,800 tok/s`.
   - Peak VRAM: `8,388.22 MB` (~8.19 GB — vượt giới hạn 8 GB của RTX 4060 Laptop).
-  - **Hugging Face Private Repo**: `cacancap/mini-qwen3-80m-student-base-v1`
+  - **Hugging Face Hub Repo (Public)**: `cacancap/mini-qwen3-80m-student-base-v1`
   - **Hugging Face Revision (commit SHA)**: `4d54f659cc157e45a4334ca87c5fabba8beb0b37`
 
 ## 5. Results & Teacher Reference

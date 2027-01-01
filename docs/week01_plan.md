@@ -16,13 +16,13 @@ Notebook chạy inference cơ bản và ghi chú cấu trúc file mô hình Hugg
 - [x] Thử ít nhất ba prompt và ghi nhận kết quả.
 - [x] Tìm hiểu vai trò của `datasets`, `tokenizers`, `transformers`.
 - [x] Kiểm tra danh sách file model và hoàn thành `model_files.md`.
-- [ ] Lưu notebook có kết quả đầy đủ, nhật ký thực nghiệm và báo cáo ngắn. (Nhật ký và báo cáo đã có; chờ lưu output toàn bộ notebook.)
+- [x] Lưu notebook có kết quả đầy đủ, nhật ký thực nghiệm và báo cáo ngắn.
 
 ## Trạng thái kiểm chứng hiện tại
 
 - Đã có năm kết quả inference, ghi chú model, nhật ký và [báo cáo](../reports/week01_report.md).
 - Notebook người học đã lưu output của dataset, inference và khảo sát Hub; cell khảo sát trọng số cục bộ chưa có output trong bản kiểm tra trước lần cập nhật tài liệu này.
-- [ ] Người học Restart Kernel → Run All trong VS Code và Ctrl+S để xác nhận toàn bộ notebook từ trạng thái sạch.
+- [x] Người học Restart Kernel → Run All trong VS Code và Ctrl+S để xác nhận toàn bộ notebook từ trạng thái sạch.
 - Checklist sản phẩm ở trên không thay thế bước kiểm chứng này hoặc khả năng tự giải thích của người học.
 - Hướng dẫn bên dưới là hướng dẫn từng bước ban đầu. Notebook hiện tại đã dùng dataset năm prompt và tự lưu vào `outputs/week01/run_<timestamp>/`; không còn cần đổi prompt thủ công từng lượt.
 - Môi trường thực tế dùng Conda `llm-compression-lab`, không dùng `.venv`.
@@ -133,7 +133,7 @@ terminal thấy CUDA nhưng notebook không thấy thường do khác kernel. N�
 driver hoặc DLL, ghi đầy đủ thông báo trước khi sửa. Nếu muốn tiếp tục bài học
 trong lúc xử lý GPU, chọn `device: cpu` ở bước 2 và ghi rõ đang chạy CPU.
 
-- [ ] Lưu phiên bản, kết quả CUDA, GPU và interpreter notebook vào [nhật ký](experiment_log.md).
+- [x] Lưu phiên bản, kết quả CUDA, GPU và interpreter notebook vào [nhật ký](experiment_log.md).
 
 ## Bước 2 — Chọn model và đọc cấu hình
 
@@ -168,7 +168,7 @@ từng bit giữa mọi phiên bản/phần cứng. Bài này dùng greedy decod
 **Lỗi thường gặp:** JSON thiếu dấu phẩy/dùng nháy đơn; chưa lưu file; đổi config
 nhưng chưa chạy lại cell nên biến `config` vẫn giữ giá trị cũ.
 
-- [ ] Điền cấu hình, đọc model card; ghi revision thực tế ở bước 7.
+- [x] Điền cấu hình, đọc model card; ghi revision thực tế ở bước 7.
 
 ## Bước 3 — Tokenization và hai loại mask
 
@@ -197,7 +197,7 @@ Quan sát sự khác nhau giữa token dạng ký hiệu và văn bản đã dec
 **Lỗi thường gặp:** hiểu token ID như giá trị mang nghĩa lớn/nhỏ; nghĩ một từ luôn
 là một token; tưởng attention mask toàn 1 cho phép model nhìn tương lai.
 
-- [ ] Ghi một ví dụ token/ID và giải thích được hai loại mask.
+- [x] Ghi một ví dụ token/ID và giải thích được hai loại mask.
 
 ## Bước 4 — Forward pass, logits và inference
 
@@ -242,7 +242,7 @@ nên ghi giá trị thực tế, không mặc định rằng chạy GPU tự chu
 **Lỗi thường gặp:** model trên GPU nhưng input còn ở CPU; chạy cell forward trước
 khi `model`/`inputs` được tạo; gọi `backward()` trong `inference_mode()`.
 
-- [ ] Giải thích shape, logits vị trí cuối và sự khác nhau giữa `eval()`/`inference_mode()`.
+- [x] Giải thích shape, logits vị trí cuối và sự khác nhau giữa `eval()`/`inference_mode()`.
 
 ## Bước 5 — Ba prompt và cách lưu đúng từng lần
 
@@ -293,7 +293,7 @@ nội dung khó hiểu; không chỉnh output để làm kết quả đẹp hơn
 **Lỗi thường gặp:** chỉ chạy lại cell lưu nên lưu output cũ; đổi `prompt` trong
 biến mà không đồng bộ config; nhầm phần prompt được in lại là token model mới sinh.
 
-- [ ] Mở lại ba file, đối chiếu prompt/output và ghi nhận xét vào nhật ký.
+- [x] Mở lại ba file, đối chiếu prompt/output và ghi nhận xét vào nhật ký.
 
 ## Bước 6 — Làm quen `datasets`
 
@@ -329,7 +329,7 @@ chưa tạo batch tensor có padding để đưa vào model.
 **Lỗi thường gặp:** yêu cầu tensor cho các chuỗi dài khác nhau mà chưa padding;
 nhầm ba prompt này là bộ dữ liệu đủ để huấn luyện hoặc đánh giá LLM.
 
-- [ ] Giải thích được vai trò từng thư viện và tác dụng của `map`.
+- [x] Giải thích được vai trò từng thư viện và tác dụng của `map`.
 
 ## Bước 7 — Cấu trúc file, revision và `safetensors`
 
@@ -391,7 +391,7 @@ model trước khi kết luận; không cần tải toàn bộ định dạng kh
 **Lỗi thường gặp:** chỉ nhìn file trên Hub rồi ghi là đã có cục bộ; cộng cả các
 định dạng trọng số trùng nhau; nhầm `config.json` đủ để tái tạo model đã huấn luyện.
 
-- [ ] Hoàn thiện bảng và bốn câu hỏi trong `model_files.md` bằng dữ liệu thực tế.
+- [x] Hoàn thiện bảng và bốn câu hỏi trong `model_files.md` bằng dữ liệu thực tế.
 
 ## Bước 8 — Nhật ký, báo cáo và chạy lại
 
@@ -436,8 +436,8 @@ báo cáo liên kết được với nhau.
 **Lỗi thường gặp:** chỉ lưu code mà chưa lưu output; thiếu biến do sai thứ tự cell;
 ghi CUDA/model revision theo dự định thay vì giá trị thực tế.
 
-- [ ] Chạy lại từ kernel mới thành công và cập nhật checklist đầu tài liệu.
-- [ ] Có đủ sản phẩm, không đưa token truy cập, `.venv`, cache hoặc trọng số lớn vào Git.
+- [x] Chạy lại từ kernel mới thành công và cập nhật checklist đầu tài liệu.
+- [x] Có đủ sản phẩm, không đưa token truy cập, `.venv`, cache hoặc trọng số lớn vào Git.
 
 ## Tự kiểm tra trước khi chuyển sang tuần 2
 

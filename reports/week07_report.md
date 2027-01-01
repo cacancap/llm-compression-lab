@@ -30,7 +30,7 @@ Thực hiện thực nghiệm đối chứng giai thừa (`2 × 5 + 2 Teacher = 
 
 Nguồn: [outputs/week07/quant/week07_quant_overview.json](../outputs/week07/quant/week07_quant_overview.json). Cả 4 phương pháp đều nén chính xác **`70/70` lớp Linear**, vượt qua kiểm tra `logits_finite = True` và sinh 5 câu chuyện mạch lạc:
 
-| Phương pháp | Thuật toán | Backend | Bits | Calib | File `safetensors` (MB) | Thời gian nén (s) | HF Hub Private Repo & `revision` |
+| Phương pháp | Thuật toán | Backend | Bits | Calib | File `safetensors` (MB) | Thời gian nén (s) | HF Hub Repo (Public) & `revision` |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | `bnb-int8` | `LLM.int8()` | `bitsandbytes` | 8 | `0` | — *(on-the-fly)* | `20.31` | `student-distilled-v1` @ `b0c78ca9...` |
 | `bnb-nf4` | `NF4 double quant` | `bitsandbytes` | 4 | `0` | — *(on-the-fly)* | `1.65` | `student-distilled-v1` @ `b0c78ca9...` |
@@ -111,7 +111,7 @@ Tuân thủ nguyên tắc không mặc định kết hợp luôn tốt hơn tron
 
 ## 7. Checklist Tuần 7 & Sẵn sàng sang Tuần 8
 
-- [x] Lượng tử hóa thành công `student-distilled-v1` bằng đủ 4 thuật toán với cùng 256 mẫu calibration `train.bin`, đóng băng commit SHA `distilled-gptq-w4` (`e3c29fba...`) và `distilled-awq-w4` (`66a419d3...`) trên HF Hub Private.
+- [x] Lượng tử hóa thành công `student-distilled-v1` bằng đủ 4 thuật toán với cùng 256 mẫu calibration `train.bin`, đóng băng commit SHA `distilled-gptq-w4` (`e3c29fba...`) và `distilled-awq-w4` (`66a419d3...`) trên Hugging Face Hub (Public).
 - [x] Benchmark đồng nhất **12 mô hình** trên cùng 1 phiên NVIDIA L4 với đầy đủ log thô (`benchmark_raw.json`, `benchmark_summary.csv`) và 3 biểu đồ trực quan đã kiểm chứng sạch nhãn.
 - [x] Rút ra kết luận khách quan dựa hoàn toàn trên số đo (gồm cả các trường hợp `Teacher FT NF4` hoặc `Distilled BF16` phù hợp hơn `Distilled + 4-bit`).
-- **Bước tiếp theo (Tuần 8):** Tổng hợp toàn bộ bằng chứng Tuần 1 → Tuần 7 thành Báo cáo tổng kết Project I, nội dung Slide thuyết trình, Hướng dẫn tái lập thí nghiệm, và Đề cương nghiên cứu tiếp theo cho Đồ án chuyên ngành.
+- **Bước tiếp theo (Tuần 8):** Tổng hợp toàn bộ bằng chứng Tuần 1 → Tuần 7 thành Báo cáo tổng kết Project I (`reports/latex/main.pdf`) và Hướng dẫn tái lập thí nghiệm (`docs/reproducibility.md`).

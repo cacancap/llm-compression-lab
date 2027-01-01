@@ -17,7 +17,7 @@ Do đó Tuần 6 chia làm 3 giai đoạn tách biệt (có thể chạy độc 
 
 1. **Phase 6A — Domain-adapt Teacher (`--mode finetune-teacher`)**:
    - Tinh chỉnh nhẹ `Qwen/Qwen3-0.6B-Base` trên `train.bin` (`450` bước × `32,768` tok/bước = `14.75M` tokens, `seed = 100` tách biệt với Student, `fp32` master weights + `autocast(bfloat16)` + `activation_checkpointing` + chunked CE `chunk_tokens = 256`, `save_interval = 150`).
-   - Đóng băng và đẩy lên HF Hub Private (`<user>/qwen3-0.6b-teacher-tinystories-v1`) kèm `revision` vào `outputs/week06/teacher_finetune_summary.json`.
+   - Đóng băng và đẩy lên Hugging Face Hub (`<user>/qwen3-0.6b-teacher-tinystories-v1`, đã mở Public) kèm `revision` vào `outputs/week06/teacher_finetune_summary.json`.
 2. **Phase 6B — Pilot Tuning (`--mode pilot`)**:
    - Thử 4 cặp `(T=1.0, α=0.5)`, `(T=1.5, α=0.5)`, `(T=2.0, α=0.5)`, `(T=2.0, α=0.7)` trong `200` bước/cấu hình (`pilot_warmup_steps = 30`, hỗ trợ tự động đọc & gộp kết quả đã lưu trên Drive để không ghi đè mất dữ liệu cũ, hỗ trợ `--compile` và `--wandb`).
    - Ghi bảng xếp hạng `outputs/week06/pilot_tuning.csv` và chọn cặp `(T*, α*)` có `val_ppl` tốt nhất.
@@ -28,7 +28,7 @@ Do đó Tuần 6 chia làm 3 giai đoạn tách biệt (có thể chạy độc 
    - Sử dụng `autograd.Function` giải tích (`chunk_tokens = 1024`) tính đồng thời loss và `p_S - p_T` bằng `fp32` trước khi ép về `s_logits.dtype` (không recompute khi backward, chỉ softmax 1 lần khi $T=1.0$).
    - Bật `torch.compile` cho cả `student` (`raw_student` tách riêng) lẫn `teacher` đóng băng (luôn gọi `teacher(x, use_cache=False)`, có `try/except` fallback về bản gốc nếu compile lỗi).
    - `save_interval = 250` (~30–35 phút/checkpoint trên L4) lưu atomic `last.pt` & `best.pt` lên Google Drive; khi `--resume`, tự động lọc bỏ mọi dòng `step > resume_step` trong `distill_history.csv`.
-   - Cuối phiên tự động đẩy `best_hf` lên HF Hub Private (`<user>/mini-qwen3-80m-student-distilled-v1`) và backup toàn bộ log/ảnh (`distill_summary.json`, `distill_history.csv`, `distill_loss_curve.png`, `generation_samples.json`) sang Google Drive.
+   - Cuối phiên tự động đẩy `best_hf` lên Hugging Face Hub (`<user>/mini-qwen3-80m-student-distilled-v1`, đã mở Public) và backup toàn bộ log/ảnh (`distill_summary.json`, `distill_history.csv`, `distill_loss_curve.png`, `generation_samples.json`) sang Google Drive.
 
 ## 3. Công thức mất mát
 
@@ -39,5 +39,5 @@ $$\mathcal{L}_{\mathrm{total}} = \alpha \cdot \mathcal{L}_{\mathrm{KD}} + (1 - \
 ## 4. Sản phẩm & Tiêu chí nghiệm thu
 
 - `configs/week06.json`, `src/llm_compression_lab/distill.py`, `scripts/distill_week06.py`, `notebooks/week06_colab_distill.ipynb`, `tests/test_week06_distill.py`.
-- Unit tests local pass 100% (KL=0 khi logits trùng, chunked+checkpoint khớp tuyệt đối unchunked cả forward & backward, Teacher đóng băng bit-for-bit & `grad is None`, resume lọc CSV đúng).
+- Unit tests local pass 100% (KL=0 khi logits trùng, `autograd.Function` giải tích khớp tuyệt đối PyTorch chuẩn cả forward & scaled backward trên `fp32`/`bf16`, Teacher đóng băng bit-for-bit & `grad is None`, resume lọc CSV đúng).
 - Log thực nghiệm Colab: `outputs/week06/teacher_finetune_summary.json`, `pilot_tuning.csv`, `distill_summary.json`, `distill_history.csv`, `distill_loss_curve.png`, `generation_samples.json` và báo cáo `reports/week06_report.md`.

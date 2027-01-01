@@ -52,7 +52,7 @@ Tự cài đặt từ đầu kiến trúc Transformer decoder-only chuẩn **`Qw
 1. Mở Colab (khuyến nghị chọn GPU **L4**, hoặc T4 để thử nhanh), clone/pull repo từ GitHub vào `/content/llm-compression-lab`.
 2. Cài các thư viện lượng tử hóa kế nhiệm `AutoGPTQ`/`AutoAWQ` hỗ trợ `Qwen3ForCausalLM`:
    ```bash
-   pip install -q -U bitsandbytes accelerate gptqmodel llmcompressor
+   pip install -q -U bitsandbytes accelerate llmcompressor
    ```
 3. Chạy kiểm tra tương thích:
    ```bash

@@ -13,7 +13,7 @@ Kiểm chứng thực nghiệm sự kết hợp giữa **Knowledge Distillation*
 - **Phase 7A — PTQ trên `student-distilled-v1` (`b0c78ca9...`):**
   - Tái sử dụng `scripts/quantize_week04.py --config configs/week07_quant.json --method all --push-hf`.
   - Calibration giữ nguyên **đúng 256 mẫu đầu** trong `calib_indices.json` (`train.bin`, `seq_len=512`, `seed=42`, cô lập hoàn toàn khỏi `val.bin`).
-  - Xuất & đẩy 2 mô hình nén tĩnh lên HF Hub Private: `student-distilled-gptq-w4` và `student-distilled-awq-w4`, kèm log `outputs/week07/quant/week07_quant_overview.json`.
+  - Xuất & đẩy 2 mô hình nén tĩnh lên Hugging Face Hub (Public): `student-distilled-gptq-w4` và `student-distilled-awq-w4`, kèm log `outputs/week07/quant/week07_quant_overview.json`.
 - **Phase 7B — Unified Benchmark 12 mô hình trên cùng 1 phiên L4:**
   - Tái sử dụng `scripts/benchmark_models.py --config configs/week07_benchmark.json --quant-overview outputs/week07/quant/week07_quant_overview.json`.
   - Nhóm 1 (`base-student`, 5 mô hình): `base-bf16`, `base-bnb-int8`, `base-bnb-nf4`, `base-gptq-w4`, `base-awq-w4`.

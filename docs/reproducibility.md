@@ -83,7 +83,7 @@ Kỳ vọng: **37/37 tests `OK`** (bao phủ Tuần 2–7: kiến trúc `Mini-Qw
 - **Overfit check (Local RTX 4060):**
   ```powershell
   $env:PYTHONPATH = "src"
-  python scripts/train_week03.py --config configs/week03.json --mode overfit-check
+  python scripts/train_week03.py --config configs/week03.json --mode overfit
   ```
 - **Full train (Colab L4 — qua [notebooks/week03_colab_train.ipynb](../notebooks/week03_colab_train.ipynb)):**
   ```bash
@@ -95,7 +95,7 @@ Kỳ vọng: **37/37 tests `OK`** (bao phủ Tuần 2–7: kiến trúc `Mini-Qw
 ### Tuần 4 — Post-Training Quantization (`Base Student`)
 Chạy trên Colab L4 qua [notebooks/week04_colab_quantize.ipynb](../notebooks/week04_colab_quantize.ipynb):
 ```bash
-PYTHONPATH=src python scripts/quantize_week04.py --config configs/week04.json --method all --data-dir /content/data_cache/tinystories_qwen3 --work-dir /content/work/week04 --push-to-hub
+PYTHONPATH=src python scripts/quantize_week04.py --config configs/week04.json --method all --data-dir /content/data_cache/tinystories_qwen3 --work-dir /content/work/week04 --push-hf
 ```
 
 ### Tuần 5 — Benchmark PTQ & Hiệu ứng Quy mô (`80M` vs `0.6B`)
@@ -121,7 +121,7 @@ PYTHONPATH=src python scripts/distill_week06.py --config configs/week06.json --m
 Chạy trên Colab L4 qua [notebooks/week07_colab_combined.ipynb](../notebooks/week07_colab_combined.ipynb):
 ```bash
 # Phase 7A: Lượng tử hóa student-distilled-v1 bằng đủ 4 phương pháp
-PYTHONPATH=src python scripts/quantize_week04.py --config configs/week07_quant.json --method all --data-dir /content/data_cache/tinystories_qwen3 --work-dir /content/work/week07_quant --push-to-hub
+PYTHONPATH=src python scripts/quantize_week04.py --config configs/week07_quant.json --method all --data-dir /content/data_cache/tinystories_qwen3 --work-dir /content/work/week07_quant --push-hf
 
 # Phase 7B: Benchmark đồng nhất cả 12 mô hình (5 Base + 5 Distilled + 2 Teacher FT)
 PYTHONPATH=src python scripts/benchmark_models.py --config configs/week07_benchmark.json --quant-overview outputs/week07/quant/week07_quant_overview.json --data-dir /content/data_cache/tinystories_qwen3 --output-dir outputs/week07

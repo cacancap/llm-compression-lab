@@ -63,7 +63,6 @@ giúp mô tả chính xác cách tải, thay vì suy diễn metadata không có.
 Notebook là sản phẩm thực hành có thể chạy bằng Restart Kernel → Run All khi môi trường
 và model/cache sẵn sàng. Khảo sát Hub cần mạng và có thể được bỏ qua nếu mất kết nối;
 việc bỏ qua được in rõ, không được coi là khảo sát Hub thành công.
-Các file dưới `outputs/` đang bị Git ignore; cần kèm chúng khi nộp sản phẩm nếu yêu cầu số liệu thô.
 
 Bước tiếp theo của lộ trình là học/cài Transformer nhỏ ở tuần 2, tập trung embedding,
 causal self-attention, MLP, residual và normalization.
